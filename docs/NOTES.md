@@ -15,6 +15,26 @@ Built for game version 1.5.6, PC Game Pass copy. Installed to `Documents\kingdom
 
 Needs Java on PATH. FFDec 26.6.0 is unpacked in `tools/ffdec` (not installed).
 
+## How a change gets in
+
+`main` is protected: nothing is pushed straight to it. Every change is a pull request, merged by
+squashing once the required checks pass.
+
+1. Cut a branch from `main`.
+2. Make the change. For the screens: edit `src/`, build with `--install`, try it in game, then run
+   `python -I tools/scripts/make_patches.py` so `patches/` matches `src/`.
+3. Run `python -I tools/scripts/check_repo.py` and `python -I -m unittest discover -s tests`.
+4. Push the branch and open a pull request.
+5. Wait for `check`, `windows`, `lua` and `guard`. Fix the cause when one fails.
+6. Squash-merge. The branch deletes itself.
+
+`check`, `windows` and `lua` run the pull request's own copy of the checks. `guard` runs `main`'s
+copy and never runs anything from the pull request (see the top of `.github/workflows/guard.yml`
+before touching it). What each check looks for is in `CONTRIBUTING.md`.
+
+A change to the checks themselves (`.github/`, `tools/scripts/check_repo.py`) has to come from a
+branch in this repository, not from a fork: `guard` refuses it from a fork.
+
 ## Auto equip (build 0.4 to 0.8)
 
 Four buttons in the list header (`xsAct0` to `xsAct3`) and keys F6 to F9 equip the best gear for a
