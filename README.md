@@ -60,6 +60,12 @@ result and checks that every script it did not mean to touch is unchanged.
 After a game update the patches will not apply. The screens have to be extracted again and the
 changes carried over by hand.
 
+## Contributing
+
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Every pull
+request runs automatic checks (no game files, patches well formed, tests). They cannot build the
+mod, so changes are also tried in game before they are merged.
+
 ## How it works, in short
 
 - The game gives the inventory list only a name, an icon and a few numbers per row. The extra

@@ -1,0 +1,80 @@
+name: check
+
+# Runs on every pull request and on every push to main.
+#
+# The mod itself cannot be built here: the build needs the game's files, which are not in this
+# repository. These jobs check what can be checked without them. A change to patches/ still has to
+# be built and tried in the game by a maintainer before it is merged.
+#
+# Pull requests from forks are untrusted. This workflow therefore uses "pull_request" (never
+# "pull_request_target"), has read-only permissions, uses no secrets, and runs nothing from the
+# pull request with more rights than reading the checkout.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Repository checks (no game files, patches well formed, versions agree, privacy)
+        run: python -I tools/scripts/check_repo.py
+      # A pull request can edit the checker. So the two rules that must hold whatever a pull
+      # request says (no game files, no personal data) are also judged by the copy of the
+      # checker on the branch the pull request wants to merge into.
+      - name: Fetch the target branch's copy of the checker
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .base
+          persist-credentials: false
+      - name: The same two rules, judged by the target branch's checker
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ -f .base/tools/scripts/check_repo.py ]; then
+            python -I .base/tools/scripts/check_repo.py --root . --only files,privacy
+          else
+            echo "The target branch has no checker yet (this is the pull request that adds it)."
+          fi
+      - name: Tests
+        run: python -I -m unittest discover -s tests -v
+      - name: Lua syntax
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1
+          luac5.1 -p src/lua/*.lua
+
+  windows:
+    # The tools are used on Windows, where git may hand out files with CRLF line endings.
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Repository checks
+        run: python -I tools/scripts/check_repo.py
+      - name: Tests
+        run: python -I -m unittest discover -s tests -v
