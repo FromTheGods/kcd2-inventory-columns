@@ -684,7 +684,7 @@ PINNED = (".github", "tools/scripts/check_repo.py")
 
 
 class UnchangedSince(unittest.TestCase):
-    """--unchanged-since: what the guard uses to keep fork pull requests off the checks."""
+    """--unchanged-since: what review_pr.py uses to see whether a pull request changes the checks."""
 
     BASE = {".github/workflows/check.yml": b"name: check\n", ".github/workflows/guard.yml": b"name: guard\n",
             "tools/scripts/check_repo.py": b"print('real')\n", "tools/scripts/other.py": b"x = 1\n",

@@ -25,15 +25,26 @@ squashing once the required checks pass.
    `python -I tools/scripts/make_patches.py` so `patches/` matches `src/`.
 3. Run `python -I tools/scripts/check_repo.py` and `python -I -m unittest discover -s tests`.
 4. Push the branch and open a pull request.
-5. Wait for `check`, `windows`, `lua` and `guard`. Fix the cause when one fails.
-6. Squash-merge. The branch deletes itself.
+5. Wait for `check`, `windows` and `lua`. Fix the cause when one fails.
+6. From a checkout of `main`, run `python -I tools/scripts/review_pr.py <number>` (`--own` for a
+   branch of this repository). Merge only if it finds nothing.
+7. Squash-merge. The branch deletes itself.
 
-`check`, `windows` and `lua` run the pull request's own copy of the checks. `guard` runs `main`'s
-copy and never runs anything from the pull request (see the top of `.github/workflows/guard.yml`
-before touching it). What each check looks for is in `CONTRIBUTING.md`.
+`check`, `windows` and `lua` run the pull request's own copy of the checks, which a pull request
+could edit. Step 6 is the trusted run: `main`'s copy of the rules, on the maintainer's machine,
+reading the pull request's files and running nothing from them. What each rule looks for is in
+`CONTRIBUTING.md`.
 
-A change to the checks themselves (`.github/`, `tools/scripts/check_repo.py`) has to come from a
-branch in this repository, not from a fork: `guard` refuses it from a fork.
+Why step 6 is done by hand (2026-12-06): the first design had a second workflow, `guard`, on
+`pull_request_target`, to do it on GitHub. It never started. GitHub blocks that event on public
+repositories by default (enforced since 2026-12-02), and checking out a fork's pull request in
+such a workflow needs a second opt-out on top. Rather than switch two safety defaults off, the
+run moved to `review_pr.py`. Lesson kept from that: see a check pass on GitHub before making it
+required. `guard` had not been made required, so it blocked nothing.
+
+A change to the checks themselves (`.github/`, `tests/`, `check_repo.py`, `review_pr.py`, the two
+patch tools) has to come from a branch in this repository: `review_pr.py` refuses it from a
+stranger's pull request unless run with `--own`.
 
 ## Auto equip (build 0.4 to 0.8)
 

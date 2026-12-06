@@ -28,12 +28,12 @@ Run:  python -I tools/scripts/check_repo.py          (exit code 0 = good, 1 = pr
                             instead of the checks: every <path> (a file or folder) must hold
                             exactly the same tracked files now as in <commit>
 
-How pull requests are guarded (.github/workflows/guard.yml): a pull request can edit this script
-and the workflow that runs it, so its own copy cannot be the judge of the rules that must hold
-whatever a pull request says. The guard workflow runs from the TARGET branch, never runs anything
-from the pull request, and uses the target branch's copy of this script, and of the patch tools,
-to check the pull request's files ("--root pr --only files,privacy,patches"). For a pull request
-from a fork it also refuses changes to the checks themselves ("--unchanged-since").
+How pull requests are judged: a pull request can edit this script and the workflow that runs it,
+so its own copy cannot be the only judge of the rules that must hold whatever a pull request
+says. Before merging, a maintainer runs tools/scripts/review_pr.py from a checkout of main. It
+uses main's copy of this script, and of the patch tools, to check the pull request's files (the
+files, privacy and patches rules, through run() below), and unchanged_since() to see whether the
+pull request changes the checks themselves. Nothing from the pull request is run.
 """
 import importlib.util
 import os
