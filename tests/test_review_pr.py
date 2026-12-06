@@ -157,8 +157,9 @@ class Reviews(MadeUpRepo):
                                           ("100644", "docs/big.md", pointer)])
         messages = [message for _rule, message in self.review(7)["problems"]]
         self.assertTrue(any(m.startswith(".gitattributes:") for m in messages), messages)
-        self.assertEqual(os.listdir(os.path.join(self.repo, ".git", "hooks")),
-                         sorted(n for n in os.listdir(os.path.join(self.repo, ".git", "hooks")) if n.endswith(".sample")))
+        hooks = os.path.join(self.repo, ".git", "hooks")
+        installed = [n for n in (os.listdir(hooks) if os.path.isdir(hooks) else []) if not n.endswith(".sample")]
+        self.assertEqual(installed, [], "the review installed a git hook")
         self.assertFalse(os.path.exists(os.path.join(self.repo, ".git", "lfs")))
 
     def test_nothing_of_the_pull_request_is_written_to_a_folder(self):
