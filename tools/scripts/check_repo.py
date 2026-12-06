@@ -24,16 +24,16 @@ Run:  python -I tools/scripts/check_repo.py          (exit code 0 = good, 1 = pr
 
       --root <dir>          check another checkout than the one this script is in
       --only a,b            run only the named checks (files, patches, versions, text, privacy)
-      --unchanged <dir> <path> [<path> ...]
+      --unchanged-since <commit> <path> [<path> ...]
                             instead of the checks: every <path> (a file or folder) must hold
-                            exactly the same tracked files in --root as in <dir>
+                            exactly the same tracked files now as in <commit>
 
 How pull requests are guarded (.github/workflows/guard.yml): a pull request can edit this script
 and the workflow that runs it, so its own copy cannot be the judge of the rules that must hold
 whatever a pull request says. The guard workflow runs from the TARGET branch, never runs anything
-from the pull request, and uses the target branch's copy of this script to check the pull
-request's files ("--root pr --only files,privacy"). For a pull request from a fork it also
-refuses changes to the checks themselves ("--unchanged").
+from the pull request, and uses the target branch's copy of this script, and of the patch tools,
+to check the pull request's files ("--root pr --only files,privacy,patches"). For a pull request
+from a fork it also refuses changes to the checks themselves ("--unchanged-since").
 """
 import importlib.util
 import os
@@ -46,7 +46,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
 # ---- files: what may be tracked, and where ----
-ROOT_FILES = ("README.md", "LICENSE", "CONTRIBUTING.md", "build.py", ".gitignore", ".gitattributes")
+# No .gitattributes, here or in any folder: it can make the files a checkout hands out differ
+# from what git stores (filters, encodings), and these checks read the checkout.
+ROOT_FILES = ("README.md", "LICENSE", "CONTRIBUTING.md", "build.py", ".gitignore")
+MOD_ID = "inventory_columns"
 # folder -> the file types allowed in it (and below it)
 FOLDERS = {
     ".github/": (".yml", ".md"),
@@ -63,6 +66,11 @@ PICTURES = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
             ".png": (b"\x89PNG\r\n\x1a\n",), ".gif": (b"GIF87a", b"GIF89a")}
 NAME_OK = re.compile(r"[A-Za-z0-9._/-]+")
 MAX_FILE_BYTES = 1024 * 1024
+MAX_TEXT_LINE = 2000   # the longest line was 312 characters; a far longer one is data, not writing
+# what a picture file must end with, and what must not be inside one
+PICTURE_ENDS = {".jpg": (b"\xff\xd9",), ".jpeg": (b"\xff\xd9",), ".png": (b"IEND\xaeB`\x82",), ".gif": (b";",)}
+PICTURE_BANNED = ((b"PK\x03\x04", "an archive"), (b"Exif\x00", "camera or location data (Exif)"),
+                  (b"ns.adobe.com/xap", "editing-program data (XMP)"))
 REGULAR_MODES = ("100644", "100755")
 
 # ---- patches ----
@@ -77,22 +85,39 @@ MAX_GAME_LINES = 25
 MAX_GAME_BYTES = 2000
 
 # ---- privacy ----
-PLACEHOLDER_NAMES = ("public", "default", "you", "name", "username", "user", "yourname", "runner", "runneradmin")
+PLACEHOLDER_NAMES = ("public", "default", "shared", "you", "me", "name", "username", "user", "yourname",
+                     "your-name", "your_name", "admin", "administrator", "runner", "runneradmin", "deck")
 MAIL_OK_DOMAINS = ("users.noreply.github.com", "example.com", "example.org", "example.net")
 MAIL_OK_ADDRESSES = ("noreply@anthropic.com", "git@github.com")
 MAIL_OK_ENDINGS = (".local", ".localhost", ".test", ".invalid", ".example")
+
+
+class NotACheckout(Exception):
+    pass
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root] + list(args), capture_output=True)
 
 
 class Tracked:
     """The files git tracks in a checkout: every path, and the ones that are ordinary files."""
 
     def __init__(self, root):
-        out = subprocess.run(["git", "-C", root, "ls-files", "-s", "-z"], capture_output=True, check=True).stdout
-        self.modes = {}
-        for entry in out.decode("utf-8", errors="surrogateescape").split("\0"):
+        # The folder must be the top of its own checkout. Asked about a plain folder inside
+        # another checkout, git would answer for the outer one and list nothing here.
+        top = git(root, "rev-parse", "--show-toplevel")
+        top_dir = top.stdout.decode("utf-8", errors="replace").strip()
+        if top.returncode != 0 or not top_dir or not os.path.isdir(top_dir) or not os.path.samefile(top_dir, root):
+            raise NotACheckout(f"{root} is not the top folder of a git checkout")
+        out = git(root, "ls-files", "-s", "-z")
+        if out.returncode != 0:
+            raise NotACheckout(f"git could not list the files in {root}")
+        self.modes, self.blobs = {}, {}
+        for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
             if entry:
                 meta, path = entry.split("\t", 1)
-                self.modes[path] = meta.split(" ", 1)[0]
+                self.modes[path], self.blobs[path] = meta.split(" ")[:2]
         self.all = sorted(self.modes)
         # only these are ever opened: a tracked link could point anywhere on the machine
         self.regular = [p for p in self.all if self.modes[p] in REGULAR_MODES and NAME_OK.fullmatch(p)]
@@ -147,8 +172,8 @@ def place_problem(rel):
         if rel.startswith(folder):
             if ext not in kinds:
                 return f"{folder} holds only {', '.join(kinds)} files"
-            if folder == "src/localization/" and not os.path.basename(rel).startswith("text__"):
-                return "the mod's text files are named text__<modid>.xml"
+            if folder == "src/localization/" and rel != f"src/localization/text__{MOD_ID}.xml":
+                return f"the only file here is text__{MOD_ID}.xml (the game's own text files are named text__ too)"
             return None
     return ("not a folder this repository uses (" + ", ".join(FOLDERS) + "). Game files, decompiled "
             "scripts and build output are never tracked; edits to game scripts go in patches/")
@@ -176,10 +201,18 @@ def check_files(root, tracked):
         if len(data) > MAX_FILE_BYTES:
             problems.append(f"{name}: {len(data)} bytes, over the {MAX_FILE_BYTES} byte limit")
         if is_picture(rel):
-            if not data.startswith(PICTURES[os.path.splitext(rel)[1].lower()]):
-                problems.append(f"{name}: is not the kind of picture its name says")
-        elif as_text(data) is None:
-            problems.append(f"{name}: is not plain UTF-8 text (binary data, or text in another encoding)")
+            ext = os.path.splitext(rel)[1].lower()
+            if not data.startswith(PICTURES[ext]) or not data.endswith(PICTURE_ENDS[ext]):
+                problems.append(f"{name}: is not the kind of picture its name says, or has data after its end")
+            for marker, what in PICTURE_BANNED:
+                if marker in data:
+                    problems.append(f"{name}: holds {what}; save the picture again without it")
+        else:
+            text = as_text(data)
+            if text is None:
+                problems.append(f"{name}: is not plain UTF-8 text (binary data, or text in another encoding)")
+            elif any(len(line) > MAX_TEXT_LINE for line in text.splitlines()):
+                problems.append(f"{name}: has a line over {MAX_TEXT_LINE} characters; that is data, not writing")
     return problems
 
 
@@ -342,43 +375,70 @@ def check_text(root, tracked):
     mod_id = re.search(r'^MOD_ID = "([a-z_]+)"', build or "", re.M)
     if not mod_id:
         problems.append("could not find MOD_ID in build.py")
+    elif mod_id.group(1) != MOD_ID:
+        problems.append(f"MOD_ID is {mod_id.group(1)!r} in build.py and {MOD_ID!r} in check_repo.py")
     else:
-        for need, why in ((f"src/localization/text__{mod_id.group(1)}.xml", "the game finds a mod's text file by that name"),
-                          (f"src/lua/{mod_id.group(1)}.lua", "the build ships it as the mod's init script")):
+        for need, why in ((f"src/localization/text__{MOD_ID}.xml", "the game finds a mod's text file by that name"),
+                          (f"src/lua/{MOD_ID}.lua", "the build ships it as the mod's init script")):
             if need not in tracked.regular:
                 problems.append(f"{need} is missing ({why})")
     return problems
 
 
-USER_FOLDER = re.compile(
-    r"(?:(?i:[A-Za-z]:|\$)[\\/]+(?i:Users)[\\/]+"   # C:\Users\name  c:/users/name  \\host\c$\Users\name
-    r"|/Users/|/home/)"                             # /Users/name  /c/Users/name  /home/name
-    r"([^\\/\s<>\"'`%$*|?:,;)\]]+)")
-MAIL = re.compile(r"([A-Za-z0-9._%+-]+)@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})")
-MAIL_SPELT = re.compile(r"[A-Za-z0-9._%+-]+\s*[\[(]\s*at\s*[\])]\s*[A-Za-z0-9-]+\s*(?:\.|[\[(]\s*dot\s*[\])])\s*[A-Za-z]{2,}", re.I)
+FOLDER_NAME = r"([^\\/\s<>\[\]\"'`%$*|?:,;)]+)"
+# \Users\name with a drive, a share or nothing before it; C:/Users/name; the Windows XP form
+WINDOWS_FOLDER = re.compile(r"(?i:\\+Users\\+|[A-Za-z]:/+Users/+|Documents and Settings[\\/]+)" + FOLDER_NAME)
+# /Users/name  /c/users/name  /mnt/c/Users/name  /home/name   (a web address is told apart in code)
+UNIX_FOLDER = re.compile(r"(?:(?i:/users/)|/home/)" + FOLDER_NAME)
+TILDE_FOLDER = re.compile(r"(?<![\w/~])~([A-Za-z][\w.-]*)/")
+WEB_BEFORE = re.compile(r"://|[A-Za-z0-9-]+\.[A-Za-z]{2,}(?::\d+)?$")
+MAIL = re.compile(r"([A-Za-z0-9._%+-]{1,64})(?:@|%40)((?:[A-Za-z0-9-]+\.)+([A-Za-z]{2,}))")
+MAIL_SPELT = re.compile(r"[A-Za-z0-9._%+-]{1,64}\s*[\[(]\s*at\s*[\])]\s*[A-Za-z0-9-]+\s*(?:\.|[\[(]\s*dot\s*[\])])\s*[A-Za-z]{2,}", re.I)
+# "icon@2x.png" is a file name, not an address
+FILE_ENDINGS = ("png", "jpg", "jpeg", "gif", "svg", "webp", "md", "txt", "py", "js", "ts", "css", "json", "yml",
+                "yaml", "lua", "xml", "as", "patch", "zip", "pak", "cfg", "ini", "log", "html")
 
 
-def mail_ok(local, domain):
+def placeholder(name):
+    return name.lower() in PLACEHOLDER_NAMES or not name.strip(".")
+
+
+def mail_ok(local, domain, ending):
     domain, address = domain.lower(), (local + "@" + domain).lower()
     return (address in MAIL_OK_ADDRESSES or domain in MAIL_OK_DOMAINS
             or any(domain.endswith("." + d) for d in ("example.com", "example.org", "example.net"))
-            or domain.endswith(MAIL_OK_ENDINGS))
+            or domain.endswith(MAIL_OK_ENDINGS) or ending.lower() in FILE_ENDINGS)
+
+
+def personal_folders(line):
+    """The personal folder paths in a line, as the text that was matched."""
+    windows = list(WINDOWS_FOLDER.finditer(line))
+    found = [m.group(0) for m in windows if not placeholder(m.group(1))]
+    for m in UNIX_FOLDER.finditer(line):
+        if any(w.start() <= m.start() < w.end() for w in windows):
+            continue   # the tail of C:/Users/name, already counted
+        before = line[:m.start()].split()[-1:] if line[:m.start()] and not line[m.start() - 1].isspace() else []
+        if not placeholder(m.group(1)) and not (before and WEB_BEFORE.search(before[0])):
+            found.append(m.group(0))
+    found += [m.group(0) for m in TILDE_FOLDER.finditer(line) if not placeholder(m.group(1))]
+    return found
 
 
 def check_privacy(root, tracked):
     problems = []
     for rel in tracked.regular:
         if is_picture(rel):
-            continue
+            continue   # the files check refuses pictures that carry camera or program data
         text = as_text(read(root, rel))
         if text is None:
             continue   # the files check reports a file that is not text
         for n, line in enumerate(text.splitlines(), 1):
-            for m in USER_FOLDER.finditer(line):
-                if m.group(1).lower() not in PLACEHOLDER_NAMES:
-                    problems.append(f"{rel}:{n}: a personal folder path ({show(m.group(0))})")
+            if len(line) > MAX_TEXT_LINE:
+                continue   # refused by the files check; not searched, a huge line would take minutes
+            for hit in personal_folders(line):
+                problems.append(f"{rel}:{n}: a personal folder path ({show(hit)})")
             for m in MAIL.finditer(line):
-                if not mail_ok(m.group(1), m.group(2)):
+                if not mail_ok(m.group(1), m.group(2), m.group(3)):
                     problems.append(f"{rel}:{n}: an e-mail address ({show(m.group(0))})")
             for m in MAIL_SPELT.finditer(line):
                 problems.append(f"{rel}:{n}: an e-mail address ({show(m.group(0))})")
@@ -393,6 +453,8 @@ def run(root, only=None):
     """All problems found, as (check name, message) pairs, and the number of tracked files."""
     tracked = Tracked(root)
     problems = []
+    if not tracked.all:
+        problems.append(("files", "git tracks no files here; an empty list must not count as a pass"))
     for name, fn in CHECKS:
         if only is not None and name not in only:
             continue
@@ -403,28 +465,53 @@ def run(root, only=None):
     return problems, len(tracked.all)
 
 
-def unchanged(root, trusted, paths):
-    """Problems if any of the paths holds different tracked files in root than in trusted."""
+REV_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9^~_.-]*")
+
+
+def unchanged_since(root, rev, paths):
+    """Problems if any of the paths (files or folders) differs between commit <rev> and the files
+    tracked now. It compares what git stores (mode and content id), not files on disk, so nothing
+    a checkout does to a file on the way out can hide a change."""
+    tracked = Tracked(root)
+    if not REV_OK.fullmatch(rev):
+        raise NotACheckout(f"not a commit name this script accepts: {show(rev)}")
+    out = git(root, "ls-tree", "-r", "-z", rev)
+    if out.returncode != 0:
+        raise NotACheckout(f"git does not know the commit {show(rev)} in {root}")
+    before = {}
+    for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            mode, _kind, blob = meta.split(" ")
+            before[path] = (mode, blob)
+    now = {p: (tracked.modes[p], tracked.blobs[p]) for p in tracked.all}
     problems = []
-    theirs, ours = Tracked(root), Tracked(trusted)
-
-    def under(tracked, path):
-        return {p for p in tracked.all if p == path or p.startswith(path.rstrip("/") + "/")}
-
     for path in paths:
-        a, b = under(theirs, path), under(ours, path)
+        prefix = path.rstrip("/") + "/"
+        a = {p for p in now if p == path or p.startswith(prefix)}
+        b = {p for p in before if p == path or p.startswith(prefix)}
+        if not a and not b:
+            problems.append(f"{show(path)}: nothing by that name, then or now; a guard on nothing guards nothing")
         for rel in sorted(a | b):
             if rel not in b:
                 problems.append(f"{show(rel)}: added")
             elif rel not in a:
                 problems.append(f"{show(rel)}: removed")
-            elif theirs.modes[rel] != ours.modes[rel] or rel not in theirs.regular or read(root, rel) != read(trusted, rel):
+            elif now[rel] != before[rel]:
                 problems.append(f"{show(rel)}: changed")
     return problems
 
 
 def main(argv):
-    root, only, trusted, paths = ROOT, None, None, []
+    try:
+        return command(argv)
+    except NotACheckout as e:
+        print(f"cannot check: {show(e)}")
+        return 2
+
+
+def command(argv):
+    root, only, rev, paths = ROOT, None, None, []
     args = list(argv)
     names = [name for name, _fn in CHECKS]
     while args:
@@ -433,8 +520,8 @@ def main(argv):
             root = os.path.abspath(args.pop(0))
         elif arg == "--only" and args:
             only = [n for n in args.pop(0).split(",") if n]
-        elif arg == "--unchanged" and len(args) >= 2:
-            trusted, paths, args = os.path.abspath(args[0]), args[1:], []
+        elif arg == "--unchanged-since" and len(args) >= 2:
+            rev, paths, args = args[0], args[1:], []
         else:
             print(f"unknown or incomplete option: {show(arg)}")
             print(__doc__)
@@ -442,11 +529,11 @@ def main(argv):
     if only is not None and (not only or any(n not in names for n in only)):
         print(f"--only takes one or more of: {', '.join(names)}")
         return 2
-    if trusted is not None:
+    if rev is not None:
         if only is not None:
-            print("--unchanged and --only do not go together")
+            print("--unchanged-since and --only do not go together")
             return 2
-        problems = unchanged(root, trusted, paths)
+        problems = unchanged_since(root, rev, paths)
         for p in problems:
             print(f"[unchanged] {p}")
         if problems:
@@ -454,7 +541,7 @@ def main(argv):
             print("A pull request from a fork may not change the checks themselves. "
                   "Ask a maintainer to make this change.")
             return 1
-        print(f"Unchanged: {', '.join(paths)}")
+        print(f"Unchanged since {rev}: {', '.join(paths)}")
         return 0
     problems, count = run(root, only)
     for name, p in problems:

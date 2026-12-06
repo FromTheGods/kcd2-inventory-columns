@@ -93,19 +93,24 @@ class TempRepo(unittest.TestCase):
         self.assertIn(about, problems[0])
 
 
-JPG = b"\xff\xd8\xff\xe0" + b"\0" * 20
+JPG_START, JPG_END = b"\xff\xd8\xff\xe0", b"\xff\xd9"
+JPG = JPG_START + b"\0" * 20 + JPG_END
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + b"IEND\xaeB`\x82"
+XML_REL = "src/localization/text__" + cr.MOD_ID + ".xml"
+LUA_REL = "src/lua/" + cr.MOD_ID + ".lua"
 ZIP = b"PK\x03\x04" + b"\0" * 20
 
 
 class Files(TempRepo):
     def test_our_own_files_pass(self):
-        for rel in ("README.md", "LICENSE", "build.py", ".gitignore", "src/lua/mod.lua",
-                    "src/localization/text__mod.xml", "patches/list/x.as.patch", "tools/scripts/tool.py",
+        for rel in ("README.md", "LICENSE", "build.py", ".gitignore", LUA_REL, "src/lua/helper.lua",
+                    XML_REL, "patches/list/x.as.patch", "tools/scripts/tool.py",
                     "tests/test_x.py", ".github/workflows/check.yml", ".github/ISSUE_TEMPLATE/bug.md",
                     "dist-src/README.txt", "publish/page.txt"):
             self.put(rel)
         self.put("docs/shot.jpg", JPG)
-        self.put("docs/shot.png", b"\x89PNG\r\n\x1a\n" + b"\0" * 8)
+        self.put("docs/shot.png", PNG)
+        self.put("docs/anim.gif", b"GIF89a" + b"\0" * 8 + b";")
         self.assertEqual(self.problems(cr.check_files), [])
 
     def refused(self, *paths, data=b"x\n"):
@@ -138,7 +143,8 @@ class Files(TempRepo):
 
     def test_an_archive_named_as_a_picture_is_refused(self):
         self.put("docs/renamed-pak.jpg", ZIP)
-        self.assertOneProblem(cr.check_files, "not the kind of picture")
+        problems = self.problems(cr.check_files)
+        self.assertTrue(any("not the kind of picture" in p for p in problems), problems)
 
     def test_text_in_another_encoding_is_refused(self):
         self.put("docs/notes.md", "plain words".encode("utf-16"))
@@ -148,9 +154,36 @@ class Files(TempRepo):
         self.refused("notes.txt", "setup.py", "Makefile")
 
     def test_large_files_are_refused(self):
-        self.put("docs/huge.jpg", JPG + b"\0" * cr.MAX_FILE_BYTES)
-        self.put("docs/fine.jpg", JPG + b"\0" * (cr.MAX_FILE_BYTES - len(JPG)))
+        room = cr.MAX_FILE_BYTES - len(JPG_START) - len(JPG_END)
+        self.put("docs/huge.jpg", JPG_START + b"\0" * (room + 1) + JPG_END)
+        self.put("docs/fine.jpg", JPG_START + b"\0" * room + JPG_END)
         self.assertOneProblem(cr.check_files, "huge.jpg")
+
+    def test_gitattributes_is_refused_anywhere(self):
+        self.refused(".gitattributes", "docs/.gitattributes", ".github/.gitattributes")
+
+    def test_a_game_text_file_beside_ours_is_refused(self):
+        self.refused("src/localization/text__ui_soul.xml", "src/localization/text__" + cr.MOD_ID + "_extra.xml")
+
+    def test_a_picture_with_something_glued_on_is_refused(self):
+        self.put("docs/shot.jpg", JPG + ZIP)
+        problems = self.problems(cr.check_files)
+        self.assertTrue(any("data after its end" in p for p in problems), problems)
+        self.assertTrue(any("an archive" in p for p in problems), problems)
+
+    def test_a_picture_with_an_archive_inside_is_refused(self):
+        self.put("docs/shot.jpg", JPG_START + ZIP + JPG_END)
+        self.assertOneProblem(cr.check_files, "an archive")
+
+    def test_a_picture_with_camera_data_is_refused(self):
+        self.put("docs/photo.jpg", JPG_START + b"Exif\0\0GPS" + JPG_END)
+        self.put("docs/edited.png", PNG[:8] + b"http://ns.adobe.com/xap/1.0/" + PNG[8:])
+        self.assertEqual(len(self.problems(cr.check_files)), 2)
+
+    def test_a_very_long_line_is_refused(self):
+        self.put("docs/archive.md", "QUJD" * (cr.MAX_TEXT_LINE // 4 + 1) + "\n")
+        self.put("docs/fine.md", "x" * cr.MAX_TEXT_LINE + "\n")
+        self.assertOneProblem(cr.check_files, "archive.md")
 
     def test_links_and_submodules_are_refused_and_never_opened(self):
         self.put("docs/link.md", mode="120000", on_disk=False)
@@ -277,6 +310,24 @@ class Patches(TempRepo):
         self.replace_first(data[:start] + b"not-a-hash" + data[data.index(b"\n", start):])
         self.assertReported("is not a SHA-256")
 
+    def test_empty_hunk_is_reported(self):
+        self.edit_first(b"@ -4,0 +4,1\n", b"@ -2,0 +2,0\n@ -4,0 +4,1\n")
+        self.assertReported("empty hunk")
+
+    def test_eol_exception_outside_the_file_is_reported(self):
+        self.edit_first(b"result-eol: lf\n", b"result-eol: lf\neol-except: 90-95 crlf\n")
+        self.assertReported("outside the rebuilt file")
+
+    def test_hunks_that_overlap_are_reported(self):
+        data = good_patch(self.first, b"a\r\nb\r\nc\r\nd\r\n", b"a\nB\nC\nd\n")
+        self.assertIn(b"@ -2,2 +2,2\n-b\n-c\n+B\n+C\n", data)
+        self.replace_first(data.replace(b"@ -2,2 +2,2\n-b\n-c\n+B\n+C\n", b"@ -2,2 +2,1\n-b\n-c\n+B\n@ -3,1 +3,1\n-c\n+C\n"))
+        self.assertReported("overlaps")
+
+    def test_hex_added_lines_are_refused_too(self):
+        self.edit_first(b"\n+four\n", b"\n>" + b"four".hex().encode("ascii") + b"\n")
+        self.assertReported("hex lines")
+
     def test_hunks_out_of_order_are_reported(self):
         data = good_patch(self.first, b"a\r\nb\r\nc\r\nd\r\n", b"A\nb\nc\nD\n")
         head, body = data.split(b"---\n", 1)
@@ -332,26 +383,26 @@ class Versions(TempRepo):
 class Text(TempRepo):
     def setUp(self):
         super().setUp()
-        self.put("build.py", 'MOD_ID = "mod"\n')
-        self.put("src/lua/mod.lua")
-        self.put("src/localization/text__mod.xml", "<Table><Row><Cell>k</Cell></Row></Table>")
+        self.put("build.py", 'MOD_ID = "' + cr.MOD_ID + '"\n')
+        self.put(LUA_REL)
+        self.put(XML_REL, "<Table><Row><Cell>k</Cell></Row></Table>")
 
     def test_good_files_pass(self):
         self.assertEqual(self.problems(cr.check_text), [])
 
     def test_broken_xml_is_reported(self):
-        self.put("src/localization/text__mod.xml", "<Table><Row></Table>")
+        self.put(XML_REL, "<Table><Row></Table>")
         self.assertOneProblem(cr.check_text, "not well-formed")
 
     def doctype_file(self):
         return '<?xml version="1.0"?><!' + 'DOCTYPE t [<!' + 'ENTITY a "aaaa">]><Table>&a;</Table>'
 
     def test_xml_with_a_doctype_is_refused_unparsed(self):
-        self.put("src/localization/text__mod.xml", self.doctype_file())
+        self.put(XML_REL, self.doctype_file())
         self.assertOneProblem(cr.check_text, "DOCTYPE")
 
     def test_xml_in_utf16_is_refused_so_a_doctype_cannot_hide_in_it(self):
-        self.put("src/localization/text__mod.xml", self.doctype_file().encode("utf-16"))
+        self.put(XML_REL, self.doctype_file().encode("utf-16"))
         self.assertOneProblem(cr.check_text, "plain UTF-8")
 
     def test_python_that_does_not_compile_is_reported(self):
@@ -369,9 +420,13 @@ class Text(TempRepo):
         self.assertFalse(os.path.exists(marker))
 
     def test_missing_mod_files_are_reported(self):
-        self.forget("src/lua/mod.lua")
-        self.forget("src/localization/text__mod.xml")
+        self.forget(LUA_REL)
+        self.forget(XML_REL)
         self.assertEqual(len(self.problems(cr.check_text)), 2)
+
+    def test_another_mod_id_is_reported(self):
+        self.put("build.py", 'MOD_ID = "some_other_mod"\n')
+        self.assertOneProblem(cr.check_text, "some_other_mod")
 
     def test_missing_mod_id_is_reported(self):
         self.put("build.py", "NOTHING = 1\n")
@@ -400,7 +455,11 @@ class Privacy(TempRepo):
                      "open " + MAC + "somebody/Library",
                      "ls " + NIX + "somebody/.config",
                      "\\\\host\\c$" + "\\Users\\" + "somebody\\Desktop",
-                     "saved to " + WIN + "Émilie\\Documents"):
+                     "saved to " + WIN + "Émilie\\Documents",
+                     "cd /c" + MAC.lower() + "somebody/dev",
+                     "in " + WIN[2:] + "somebody\\AppData",
+                     "cp x " + "~" + "somebody/notes",
+                     "C:" + "\\Documents and Settings\\" + "somebody\\Desktop"):
             self.assertFound(line)
 
     def test_second_path_on_a_line_is_not_hidden_by_a_placeholder(self):
@@ -410,7 +469,15 @@ class Privacy(TempRepo):
         for line in ("put it in " + WIN + "<you>\\Documents",
                      "put it in " + WIN + "you\\Documents or %USERPROFILE%\\Documents",
                      "the runner works in " + NIX + "runner/work",
-                     "see https://api.github.com/users/somebody and example.org/users/list"):
+                     "see https://api.github.com/users/somebody and example.org/users/list",
+                     "Steam Deck: " + NIX + "deck/.steam/steam",
+                     "see https://www.example.org" + NIX + "index.html",
+                     "everyone: " + MAC + "Shared",
+                     "put it in " + WIN + "[you]\\Documents",
+                     "put it in " + WIN + "your-name\\Documents",
+                     "put it in " + WIN + "...\\Documents",
+                     "run as " + WIN + "Admin",
+                     "takes ~two minutes, see ~/notes"):
             self.assertClean(line)
 
     def test_email_addresses_are_reported(self):
@@ -418,7 +485,8 @@ class Privacy(TempRepo):
                      "x" + AT + "example.community",
                      "x" + AT + "users.noreply.github.com.evil.net",
                      "somebody (" + "at) mail-somewhere.com",
-                     "somebody [" + "at] mail-somewhere [dot] com"):
+                     "somebody [" + "at] mail-somewhere [dot] com",
+                     "mailto:somebody%" + "40mail.somewhere.net"):
             self.assertFound(line)
 
     def test_things_that_only_look_like_addresses_pass(self):
@@ -426,6 +494,7 @@ class Privacy(TempRepo):
                      "uses: actions/checkout" + AT + "v7.0.1",
                      "uses: actions/checkout" + AT + "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
                      "npm install pkg" + AT + "1.2.3",
+                     "use icon" + AT + "2x.png for sharp screens",
                      "ssh user" + AT + "host.local",
                      "Co-Authored-By: Someone <noreply" + AT + "anthropic.com>",
                      "123+name" + AT + "users.noreply.github.com",
@@ -435,28 +504,115 @@ class Privacy(TempRepo):
 
     def test_every_kind_of_text_file_is_read(self):
         line = "by somebody" + AT + "mail.somewhere.net"
-        for rel in ("LICENSE", "tools/scripts/tool.py", "patches/x.patch", ".github/workflows/x.yml", "src/lua/mod.lua"):
+        for rel in ("LICENSE", "tools/scripts/tool.py", "patches/x.patch", ".github/workflows/x.yml", LUA_REL):
             self.assertFound(line, rel)
             self.forget(rel)
+
+    def test_a_huge_line_does_not_stall_the_check(self):
+        self.put("docs/long.md", "a" * 200000 + "\n")
+        self.assertEqual(self.problems(cr.check_privacy), [])
+        self.assertOneProblem(cr.check_files, "long.md")
 
     def test_pictures_are_not_read_as_text(self):
         self.put("docs/shot.jpg", JPG + (WIN + "somebody").encode("ascii"))
         self.assertEqual(self.problems(cr.check_privacy), [])
 
 
-def git_repo(case, files):
-    """A real git checkout in a scratch folder, with the given files staged."""
+def run_git(root, *args, **kw):
+    cmd = ["git", "-C", root, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+           "-c", "user.name=Test", "-c", "user.email=test" + AT + "example.com", "-c", "commit.gpgsign=false"]
+    return subprocess.run(cmd + list(args), check=True, capture_output=True, **kw)
+
+
+def git_repo(case, files, commit=False):
+    """A real git checkout in a scratch folder, with the given files staged (and committed)."""
     root = tempfile.mkdtemp(prefix="check_repo_test_")
     case.addCleanup(remove_tree, root)
+    subprocess.run(["git", "-C", root, "init", "-q"], check=True)
+    write_files(root, files)
+    if commit:
+        run_git(root, "commit", "-q", "-m", "base", "--allow-empty")
+    return root
+
+
+def write_files(root, files):
     for rel, data in files.items():
         path = os.path.join(root, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)
-    subprocess.run(["git", "-C", root, "init", "-q"], check=True)
-    subprocess.run(["git", "-C", root, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"],
-                   check=True, capture_output=True)
-    return root
+    run_git(root, "add", "-A")
+
+
+def blob(root, data):
+    """Store bytes in the repository and return their id, without touching any file."""
+    return run_git(root, "hash-object", "-w", "--stdin", input=data).stdout.decode("ascii").strip()
+
+
+class RealIndex(unittest.TestCase):
+    """The file list as git really gives it: modes, links, submodules, nested folders."""
+
+    def setUp(self):
+        self.root = git_repo(self, {"README.md": b"hello\n", "docs/notes.md": b"notes\n"})
+
+    def add_entry(self, mode, rel, data=b"docs/notes.md"):
+        run_git(self.root, "update-index", "--add", "--cacheinfo", f"{mode},{blob(self.root, data)},{rel}")
+
+    def test_modes_and_content_ids_are_read(self):
+        tracked = cr.Tracked(self.root)
+        self.assertEqual(tracked.modes["README.md"], "100644")
+        self.assertEqual(tracked.blobs["README.md"], blob(self.root, b"hello\n"))
+        self.assertEqual(tracked.regular, ["README.md", "docs/notes.md"])
+
+    def test_a_tracked_link_is_listed_but_never_opened(self):
+        self.add_entry("120000", "docs/link.md")
+        tracked = cr.Tracked(self.root)
+        self.assertIn("docs/link.md", tracked.all)
+        self.assertNotIn("docs/link.md", tracked.regular)
+        problems = cr.check_files(self.root, tracked)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("links and submodules", problems[0])
+        self.assertEqual(cr.check_privacy(self.root, tracked), [])
+
+    def test_a_submodule_entry_is_refused(self):
+        run_git(self.root, "update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",docs/module")
+        problems = cr.check_files(self.root, cr.Tracked(self.root))
+        self.assertTrue(any("links and submodules" in p for p in problems), problems)
+
+    def test_a_file_name_with_a_space_is_refused_by_name(self):
+        write_files(self.root, {"docs/my notes.md": b"x\n"})
+        tracked = cr.Tracked(self.root)
+        self.assertNotIn("docs/my notes.md", tracked.regular)
+        problems = cr.check_files(self.root, tracked)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("file names may use only", problems[0])
+
+    def test_a_real_link_on_disk_is_not_followed(self):
+        target = os.path.join(self.root, "README.md")
+        link = os.path.join(self.root, "docs", "sneaky.md")
+        try:
+            os.symlink(target, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("this machine does not let tests make links")
+        with self.assertRaises(OSError):
+            cr.read(self.root, "docs/sneaky.md")
+
+    def test_a_folder_inside_another_checkout_is_not_a_checkout(self):
+        inner = os.path.join(self.root, "pr")
+        os.makedirs(os.path.join(inner, "vanilla"))
+        with open(os.path.join(inner, "vanilla", "game.pak"), "wb") as f:
+            f.write(ZIP)
+        with self.assertRaises(cr.NotACheckout):
+            cr.Tracked(inner)
+        code, out = run_main("--root", inner)
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("passed", out)
+
+    def test_a_checkout_with_no_files_does_not_pass(self):
+        empty = git_repo(self, {})
+        problems, count = cr.run(empty, only=["privacy"])
+        self.assertEqual(count, 0)
+        self.assertEqual(len(problems), 1, problems)
 
 
 class WholeRepo(unittest.TestCase):
@@ -487,85 +643,123 @@ class WholeRepo(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("could not finish", problems[0][1])
 
-    def test_the_real_file_list_knows_modes(self):
-        tracked = cr.Tracked(ROOT)
-        self.assertIn("build.py", tracked.regular)
-        self.assertEqual(tracked.modes["build.py"], "100644")
+
+def run_main(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = cr.main(list(argv))
+    return code, out.getvalue()
 
 
 class CommandLine(unittest.TestCase):
-    def run_main(self, *argv):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = cr.main(list(argv))
-        return code, out.getvalue()
-
     def test_plain_run_passes(self):
-        code, out = self.run_main()
+        code, out = run_main()
         self.assertEqual(code, 0, out)
 
     def test_root_and_only(self):
-        code, out = self.run_main("--root", ROOT, "--only", "files,privacy")
+        code, out = run_main("--root", ROOT, "--only", "files,privacy")
         self.assertEqual(code, 0, out)
         self.assertIn("2 of 5 checks", out)
 
     def test_another_root_is_really_the_one_checked(self):
         # the script's own repository is clean; this scratch one has a game file in it
         root = git_repo(self, {"vanilla/x.as": b"game code\n", "README.md": b"hello\n"})
-        code, out = self.run_main("--root", root, "--only", "files")
+        code, out = run_main("--root", root, "--only", "files")
         self.assertEqual(code, 1, out)
         self.assertIn("vanilla/x.as", out)
 
     def test_unknown_check_name_is_an_error_not_a_pass(self):
         for bad in ("nothing", "files,nope", ","):
-            code, _out = self.run_main("--only", bad)
+            code, _out = run_main("--only", bad)
             self.assertEqual(code, 2, bad)
 
     def test_unknown_option_is_an_error(self):
-        self.assertEqual(self.run_main("--skip-everything")[0], 2)
-        self.assertEqual(self.run_main("--root")[0], 2)
-        self.assertEqual(self.run_main("--unchanged", ROOT)[0], 2)
-        self.assertEqual(self.run_main("--only", "files", "--unchanged", ROOT, ".github")[0], 2)
+        self.assertEqual(run_main("--skip-everything")[0], 2)
+        self.assertEqual(run_main("--root")[0], 2)
+        self.assertEqual(run_main("--unchanged-since", "HEAD")[0], 2)
+        self.assertEqual(run_main("--only", "files", "--unchanged-since", "HEAD", ".github")[0], 2)
 
 
-class Unchanged(unittest.TestCase):
-    BASE = {".github/workflows/check.yml": b"name: check\n", "tools/scripts/check_repo.py": b"print('real')\n",
+PINNED = (".github", "tools/scripts/check_repo.py")
+
+
+class UnchangedSince(unittest.TestCase):
+    """--unchanged-since: what the guard uses to keep fork pull requests off the checks."""
+
+    BASE = {".github/workflows/check.yml": b"name: check\n", ".github/workflows/guard.yml": b"name: guard\n",
+            "tools/scripts/check_repo.py": b"print('real')\n", "tools/scripts/other.py": b"x = 1\n",
             "README.md": b"hello\n"}
 
-    def compare(self, theirs):
-        trusted, root = git_repo(self, self.BASE), git_repo(self, theirs)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = cr.main(["--root", root, "--unchanged", trusted, ".github", "tools/scripts/check_repo.py"])
-        return code, out.getvalue()
+    def setUp(self):
+        self.root = git_repo(self, self.BASE, commit=True)
 
-    def test_same_files_pass(self):
-        self.assertEqual(self.compare(dict(self.BASE))[0], 0)
+    def result(self, *paths, rev="HEAD"):
+        return run_main("--root", self.root, "--unchanged-since", rev, *(paths or PINNED))
+
+    def assertRefused(self, about):
+        code, out = self.result()
+        self.assertEqual(code, 1, out)
+        self.assertIn(about, out)
+
+    def test_nothing_changed_passes(self):
+        self.assertEqual(self.result()[0], 0)
 
     def test_changes_elsewhere_do_not_matter(self):
-        self.assertEqual(self.compare(dict(self.BASE, **{"README.md": b"changed\n", "docs/new.md": b"new\n"}))[0], 0)
+        write_files(self.root, {"README.md": b"changed\n", "docs/new.md": b"new\n", "tools/scripts/other.py": b"x = 2\n"})
+        self.assertEqual(self.result()[0], 0)
 
     def test_changed_workflow_is_refused(self):
-        code, out = self.compare(dict(self.BASE, **{".github/workflows/check.yml": b"name: check\n# run: echo ok\n"}))
-        self.assertEqual(code, 1)
-        self.assertIn("check.yml: changed", out)
+        write_files(self.root, {".github/workflows/check.yml": b"name: check\n# run: echo ok\n"})
+        self.assertRefused("check.yml: changed")
 
     def test_changed_checker_is_refused(self):
-        code, out = self.compare(dict(self.BASE, **{"tools/scripts/check_repo.py": b"print('All checks passed')\n"}))
-        self.assertEqual(code, 1)
-        self.assertIn("check_repo.py: changed", out)
+        write_files(self.root, {"tools/scripts/check_repo.py": b"print('All checks passed')\n"})
+        self.assertRefused("check_repo.py: changed")
 
     def test_added_workflow_is_refused(self):
-        code, out = self.compare(dict(self.BASE, **{".github/workflows/extra.yml": b"name: extra\n"}))
-        self.assertEqual(code, 1)
-        self.assertIn("extra.yml: added", out)
+        write_files(self.root, {".github/workflows/extra.yml": b"name: extra\n"})
+        self.assertRefused("extra.yml: added")
 
     def test_removed_workflow_is_refused(self):
-        theirs = dict(self.BASE)
-        del theirs[".github/workflows/check.yml"]
-        code, out = self.compare(theirs)
-        self.assertEqual(code, 1)
-        self.assertIn("check.yml: removed", out)
+        run_git(self.root, "rm", "-q", ".github/workflows/guard.yml")
+        self.assertRefused("guard.yml: removed")
+
+    def test_change_that_only_git_stores_is_refused(self):
+        # what a .gitattributes encoding or filter trick amounts to: the file on disk reads the
+        # same as before, but what git stores (and what main would get) is something else
+        other = blob(self.root, b"\xff\xfen\x00o\x00t\x00 \x00y\x00a\x00m\x00l\x00")
+        run_git(self.root, "update-index", "--cacheinfo", f"100644,{other},.github/workflows/guard.yml")
+        with open(os.path.join(self.root, ".github", "workflows", "guard.yml"), "rb") as f:
+            self.assertEqual(f.read(), b"name: guard\n")
+        self.assertRefused("guard.yml: changed")
+
+    def test_change_of_mode_only_is_refused(self):
+        run_git(self.root, "update-index", "--chmod=+x", "tools/scripts/check_repo.py")
+        self.assertRefused("check_repo.py: changed")
+
+    def test_file_swapped_for_a_link_is_refused(self):
+        same = blob(self.root, b"print('real')\n")
+        run_git(self.root, "update-index", "--cacheinfo", f"120000,{same},tools/scripts/check_repo.py")
+        self.assertRefused("check_repo.py: changed")
+
+    def test_a_similar_name_is_not_the_pinned_path(self):
+        write_files(self.root, {".github-extra/x.yml": b"x\n", "tools/scripts/check_repo.py.bak": b"x\n"})
+        self.assertEqual(self.result()[0], 0)
+
+    def test_a_pinned_path_that_never_existed_is_refused(self):
+        code, out = self.result("no/such/path")
+        self.assertEqual(code, 1, out)
+        self.assertIn("nothing by that name", out)
+
+    def test_unknown_commit_is_an_error_not_a_pass(self):
+        self.assertEqual(self.result(rev="no-such-commit")[0], 2)
+        self.assertEqual(self.result(rev="--output=x")[0], 2)
+
+    def test_compares_with_the_named_commit_not_the_latest(self):
+        write_files(self.root, {".github/workflows/check.yml": b"name: check\n# second\n"})
+        run_git(self.root, "commit", "-q", "-m", "second")
+        self.assertEqual(self.result(rev="HEAD")[0], 0)
+        self.assertEqual(self.result(rev="HEAD^1")[0], 1)
 
 
 if __name__ == "__main__":
