@@ -12,7 +12,7 @@ A mod for **Kingdom Come: Deliverance II** (PC, game version 1.5.6).
 
 ## Get the mod
 
-Download the zip from the Nexus Mods page (link to be added) and follow the README inside it.
+Download the zip from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127) and follow the README inside it.
 Players do not need anything from this repository.
 
 ## What is in this repository, and what is not

@@ -1,13 +1,18 @@
-NEXUS MODS PAGE - TEXT TO PASTE
-(Everything between the ===== lines is one field on the Nexus form.)
+NEXUS MODS PAGE - THE TEXT THAT IS ON THE PAGE
+Page: https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127
+(Everything between the ===== lines is one field on the Nexus form. Laid out to follow Nexus's
+own guides: name without the game name or a version; a two-sentence short description that
+leads with what changes for the player; a full description in the order What it does, Key
+features, Installation, Compatibility, Known issues, Credits; tags that do not repeat the
+category.)
 
 
 ===== MOD NAME =====
 Inventory Columns and Auto Equip
 
 
-===== SUMMARY (short description) =====
-Seven sortable columns in the inventory list (charisma, conspicuousness, visibility, noise, stab, slash, blunt) and one-key auto equip for best protection, charisma or stealth. Fills all three outfits at once.
+===== SHORT DESCRIPTION (350 characters at most) =====
+See every item's charisma, stealth and armour numbers right in the inventory list, and sort by any of them. One key puts on your best outfit for protection, charisma or stealth, or fills all three outfits at once.
 
 
 ===== CATEGORY =====
@@ -15,81 +20,99 @@ User Interface
 
 
 ===== TAGS =====
-AI-Generated Content   (required by Nexus: most of the code was written with an AI assistant)
-Quality of Life, Inventory, UI
+Quality of Life, Gameplay, Utilities for Players
+(Nexus adds "AI-Generated Content" and "AI Media" from the AI declaration below.)
 
 
-===== VERSION =====
+===== MOD VERSION =====
 0.10.0
 
 
-===== GAME VERSION =====
-1.5.6
+===== AUTHOR =====
+FromTheGods
 
 
-===== DESCRIPTION (BBCode) =====
-[size=5][b]Inventory Columns and Auto Equip[/b][/size]
-
-See what your gear is really worth without opening every item, and put on the best outfit for the job with one key.
-
-Built for game version [b]1.5.6[/b]. Mouse and keyboard.
+===== FULL DESCRIPTION (BBCode) =====
+See what your gear is really worth without opening every item, and put on the best outfit for the job with one key. Built for game version [b]1.5.6[/b], mouse and keyboard.
 
 [size=4][b]What it does[/b][/size]
+Adds seven sortable columns to the inventory list, and auto equip that scores a whole outfit the way the game does.
+
+[size=4][b]Key features[/b][/size]
 [list]
-[*][b]Seven new columns[/b] in the inventory list, each with the game's own icon: charisma, conspicuousness, visibility, noise, stab, slash, blunt. Click an icon to sort by it. Click again to flip the order.
-[*]The numbers are what the item is worth [b]right now[/b]: quality, wear and dirt are counted. On clothing, stab/slash/blunt are armour. On weapons they are damage.
-[*][b]Auto equip.[/b] Four buttons at the top left of the list, or the keys:
-[list]
-[*][b]F6[/b] best protection (also picks your best weapon; the game asks which slot, press E)
+[*][b]Seven sortable columns:[/b] charisma, conspicuousness, visibility, noise, stab, slash, blunt. Click a column's icon to sort by it.
+[*][b]Real numbers:[/b] quality, wear and dirt are counted, so you see what the item is worth right now.
+[*][b]F6[/b] best protection (also picks your best weapon; press E when the game asks for the slot)
 [*][b]F7[/b] best charisma
-[*][b]F8[/b] best stealth (quiet, dark, covered; never wears helmet, mail or plate)
+[*][b]F8[/b] best stealth (quiet, dark, covered; no helmet, mail or plate)
 [*][b]F9[/b] balanced
-[/list]
-[*][b]All three outfits at once.[/b] Three small shields in the bar under the list show a goal for each outfit. Click one to change its goal, then click "Set all 3" or press [b]F10[/b].
+[*][b]F10[/b] fills all three outfits at once, each with the goal shown beside its shield in the bottom bar
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
-[*]One extra column on chest and loot screens. Click its icon to step through the numbers.
+[*]One extra column on chest and loot screens.
 [/list]
-The keys only work while the inventory is open.
+The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
 
 [size=4][b]Why the charisma and stealth goals are right[/b][/size]
-The game does not average your clothes. We measured it in game, one piece at a time:
+The game does not average your clothes. Measured in game, one piece at a time:
 [list]
-[*]Your body is split into parts, and each part only counts the [b]outermost[/b] piece on it.
-[*]Bare skin counts as zero charisma, and is very conspicuous.
-[*]Noise is the exception: every piece you wear adds noise, even a hidden one.
+[*]Each part of your body counts only the [b]outermost[/b] piece on it.
+[*]Bare skin counts as zero charisma and is very conspicuous.
+[*]Every piece you wear adds noise, even a hidden one.
 [/list]
-So a fine shirt under a plain coat is worth nothing. The goals score the whole outfit the way the game does, and take off a plain outer piece when it hides a better one.
+So a fine shirt under a plain coat is worth nothing, and the goals take a plain outer piece off when it hides a better one.
 
-[size=4][b]Install[/b][/size]
+[size=4][b]Installation[/b][/size]
 Unzip. You get a folder named [b]inventory_columns[/b].
 [list]
-[*][b]Steam, Epic, GOG:[/b] put it in [font=Courier New]<game folder>\Mods\[/font] (make the Mods folder if there is none).
-[*][b]PC Game Pass / Xbox app:[/b] put it in [font=Courier New]Documents\kingdomcome_mods\[/font] (not the game folder).
+[*][b]Steam, Epic, GOG:[/b] put it in <game folder>\Mods\ (make the Mods folder if there is none).
+[*][b]PC Game Pass / Xbox app:[/b] put it in Documents\kingdomcome_mods\ (not the game folder).
 [/list]
-[b]Do not make a mod_order.txt for it.[/b] If you have one, add a line [font=Courier New]inventory_columns[/font]. With that file present the game loads only the mods listed in it.
+Do not make a mod_order.txt for it. If you already have one, add a line: inventory_columns
+To remove the mod, delete the folder. Saves are not touched.
 
-To remove: delete the folder. Saves are not touched.
-
-[size=4][b]Good to know[/b][/size]
+[size=4][b]Compatibility[/b][/size]
 [list]
-[*][b]Game updates:[/b] the mod replaces three of the game's screen files, so it is locked to game version 1.5.6. After a game update the game switches the mod off by itself until a new version is posted. Your inventory will look like the normal game again; nothing breaks.
-[*][b]Conflicts:[/b] it will clash with other mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods). Mods that only rename or re-sort items are fine.
-[*][b]Tested on:[/b] PC Game Pass and Steam, mouse and keyboard. Not tested on Epic or GOG, or with a controller.
+[*][b]Game version 1.5.6 only.[/b] After a game update the game switches the mod off by itself until a new version is posted. Nothing breaks; the inventory just looks normal again.
+[*]Conflicts with mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
+[*]Fine with mods that only rename or re-sort items.
+[*]Tested on PC Game Pass and Steam. Not tested on Epic or GOG, or with a controller.
+[*]Manual install for now. Not yet tested with Vortex.
+[/list]
+
+[size=4][b]Known issues[/b][/size]
+[list]
 [*]Trader screens and the chest/loot column have had little testing.
-[*]Belts and pouches show no numbers. A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
+[*]Belts and pouches show no numbers.
+[*]A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
 [*]Balanced (F9) uses a rougher rule for its charisma part.
 [*]Your outfit goal picks reset when you close the game.
 [/list]
 
-[size=4][b]How it was made[/b][/size]
-The code was written with Claude (Anthropic's AI assistant), directed and tested by me. The screen files were edited with JPEXS Free Flash Decompiler. No other mod's work is included.
-Source and build notes: [url=https://github.com/FromTheGods/kcd2-inventory-columns]GitHub[/url]
+[size=4][b]Credits[/b][/size]
+[list]
+[*]Code written with Claude (Anthropic's AI assistant), directed and tested by me.
+[*]Screen files edited with JPEXS Free Flash Decompiler.
+[*]Source and build notes: [url=https://github.com/FromTheGods/kcd2-inventory-columns]GitHub[/url]
+[/list]
 
 [size=4][b]Found a problem?[/b][/size]
 Post it here with your game version, your store (Steam, Game Pass, Epic, GOG) and a screenshot. If the mod does not show up at all, check for a mod_order.txt first.
 
 
-===== CHANGELOG =====
+===== GENERATIVE AI USAGE =====
+Mod content: AI-Generated.   Media: AI-Generated (the page text).
+How AI was used:
+The mod's code (ActionScript, Lua and the build tools) and this page's text were written with Claude, Anthropic's AI assistant, directed by me. Every build was tested in game. The screenshots are plain in-game captures. No AI art, voices or textures. Source: https://github.com/FromTheGods/kcd2-inventory-columns
+
+
+===== FILE =====
+Main file: InventoryColumns-0.10.0.zip, shown as "Inventory Columns and Auto Equip", version 0.10.0
+File description:
+For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
+"Allow mod manager download": off until the zip has been tried with Vortex.
+
+
+===== CHANGELOG (for the next file update; the first upload has none) =====
 0.10.0
 - First public version.
 - The mod now tells the game which version it is built for (1.5.6), so a game update switches it off instead of breaking the inventory.
@@ -105,13 +128,14 @@ Post it here with your game version, your store (Steam, Game Pass, Epic, GOG) an
 - Hover text on the auto equip buttons and outfit shields.
 
 
-===== PERMISSIONS (suggested settings) =====
-Upload to other sites:            not without permission
-Modify and release fixes:         ask me first
-Use assets in other mods:         ask me first
-Forks / parallel versions:        Ask Me (the Nexus default)
-AI training / tool usage:         your choice (Nexus default is Ask Me)
-Donations:                        OFF  (the game's modding terms and Nexus both rule out asking for donations)
+===== PERMISSIONS (not chosen yet; Nexus defaults are in place) =====
+Nexus's recommended set: re-upload not allowed, conversion not allowed, modification ask me,
+asset use ask me, donation points allowed, monetisation not allowed, AI modification and
+training ask me, forks ask me.
+To think about: the game's modding terms say not to ask for donations, so "donation points"
+may be better switched off.
+"Does your mod include content created by others?" is unanswered. The mod holds edited copies
+of three of the game's own screen files, which the description says openly.
 
 
 ===== REQUIREMENTS =====
@@ -119,4 +143,4 @@ None. No other mod is needed.
 
 
 ===== IMAGES =====
-publish\images\  - cover picture first, then the screenshots, in number order.
+publish\images\  - 01 is the thumbnail, then 02 and 03.
