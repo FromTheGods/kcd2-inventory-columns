@@ -22,22 +22,29 @@ Two workflows run on every pull request. `check` also runs on every push to `mai
 
 - **Repository checks** (`tools/scripts/check_repo.py`):
   - *files*: only the folders, file types and file names this repository uses; pictures must be
-    real pictures and everything else plain UTF-8 text; no links, no submodules, nothing over 1 MB.
+    real pictures with no camera data, and everything else plain UTF-8 text with no very long
+    lines; no links, no submodules, no `.gitattributes`, nothing over 1 MB.
   - *patches*: every patch is sound without the game file (hunks in order, inside the file, line
     counts add up), aims at a file the build knows, and the game lines taken out by all patches
     together stay under a small limit.
   - *versions*: `VERSION` and `GAME_VERSION` in `build.py` agree with the readme and the patch tool.
   - *text*: our XML is well formed, our Python compiles.
   - *privacy*: no personal folder paths (`C:\Users\<name>`, `/Users/<name>`, `/home/<name>`) and
-    no e-mail addresses in tracked text.
+    no e-mail addresses in tracked text. When you need an example path, write the name as
+    `<you>`.
 - **Tests** (`tests/`): the patch tools on made-up files, and the checks themselves on bad input.
 - The same on **Windows**, and the **Lua syntax** of the mod's script.
 
 **`guard`** (`.github/workflows/guard.yml`) is the part a pull request cannot change. It runs
 from the `main` branch, never runs anything from the pull request, and uses `main`'s copy of the
 checker to apply the *files* and *privacy* rules to the pull request. For a pull request from a
-fork it also refuses changes to `.github/` and to `tools/scripts/check_repo.py`. If you want to
-improve the checks, open an issue or ask a maintainer to carry the change.
+fork it also applies the *patches* rules with `main`'s copy of the patch tools, and refuses
+changes to `.github/` and to `tools/scripts/check_repo.py`. If you want to improve the checks or
+the patch format, open an issue or ask a maintainer to carry the change.
+
+`guard` looks at your pull request as it would be after merging, so it needs a pull request with
+no merge conflicts. If it says the merge preview is not of the latest push, fix the conflict (or
+wait a minute) and run it again.
 
 Run the checks yourself before you push:
 
@@ -73,6 +80,9 @@ Run the checks yourself before you push:
   `patches/` and `src/lua/` only. Do not run a stranger's build scripts on your own machine.
 - Never add a step to `guard.yml` that runs, installs or imports anything from the pull request.
   The comment at the top of that file says why.
+- `guard`, `check`, `windows` and `lua` are meant to be required checks on `main`, with squash as
+  the only merge method. `guard` protects nothing if it is not required.
+- Delete a branch once it is merged. An old branch with an older `guard.yml` is a weaker door.
 
 ## Other things worth knowing
 
