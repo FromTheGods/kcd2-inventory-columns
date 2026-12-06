@@ -15,6 +15,51 @@ Built for game version 1.5.6, PC Game Pass copy. Installed to `Documents\kingdom
 
 Needs Java on PATH. FFDec 26.6.0 is unpacked in `tools/ffdec` (not installed).
 
+## How a change gets in
+
+`main` is protected: nothing is pushed straight to it. Every change is a pull request, merged by
+squashing once the required checks pass.
+
+1. Cut a branch from `main`.
+2. Make the change. For the screens: edit `src/`, build with `--install`, try it in game, then run
+   `python -I tools/scripts/make_patches.py` so `patches/` matches `src/`.
+3. Run `python -I tools/scripts/check_repo.py` and `python -I -m unittest discover -s tests`.
+4. Push the branch and open a pull request.
+5. Wait for `check`, `windows` and `lua`. Fix the cause when one fails.
+6. From a checkout of `main`, up to date with GitHub, run
+   `python -I tools/scripts/review_pr.py <number>`. Merge only if it exits 0.
+7. Squash-merge with the command it prints (`gh pr merge <n> --squash --match-head-commit <sha>`).
+   The branch deletes itself.
+
+`check`, `windows` and `lua` run the pull request's own copy of the checks, which a pull request
+could edit. Step 6 is the trusted run: `main`'s copy of the rules, on the maintainer's machine.
+What each rule looks for is in `CONTRIBUTING.md`.
+
+How `review_pr.py` stays safe against a hostile pull request (found by review, 2026-12-06):
+
+- It **never checks the pull request out**. A first version wrote the files to a scratch folder.
+  On a machine with git-lfs set up, that made git run git-lfs on the stranger's files, which
+  installed hooks in the maintainer's repository. On Windows two names differing only in capitals
+  also overwrote each other, so one was never read. Now `check_repo.TrackedAt` reads each file
+  out of git's store (`git ls-tree`, `git cat-file`).
+- It refuses to run unless the merge preview is of the pull request's latest commit, the checkout
+  is at the very commit the pull request would merge into, and the checks and tools have no
+  uncommitted edits. Otherwise it could judge an older push, or judge with rules that are not
+  `main`'s.
+- It works out by itself whose pull request it is: ours only if its commit is the tip of a
+  branch on GitHub. There is no switch to wave a stranger's code changes through.
+- Exit code 2 means it could not check. That is never a pass.
+
+Why step 6 is done by hand (2026-12-06): the first design had a second workflow, `guard`, on
+`pull_request_target`, to do it on GitHub. It never started. GitHub blocks that event on public
+repositories by default (enforced since 2026-12-02), and checking out a fork's pull request in
+such a workflow needs a second opt-out on top. Rather than switch two safety defaults off, the
+run moved to `review_pr.py`. Lesson kept from that: see a check pass on GitHub before making it
+required. `guard` had not been made required, so it blocked nothing.
+
+A change to code a maintainer runs (`.github/`, `tests/`, `tools/`, `build.py`) has to come from a
+branch in this repository: `review_pr.py` refuses it from a stranger's pull request.
+
 ## Auto equip (build 0.4 to 0.8)
 
 Four buttons in the list header (`xsAct0` to `xsAct3`) and keys F6 to F9 equip the best gear for a

@@ -16,9 +16,8 @@ this repository looks the way it does.
 
 ## What the automatic checks do
 
-Two workflows run on every pull request. `check` also runs on every push to `main`.
-
-**`check`** (`.github/workflows/check.yml`) runs your pull request's own copy of:
+One workflow, `.github/workflows/check.yml`, runs on every pull request and on every push to
+`main`. Its jobs `check`, `windows` and `lua` run your pull request's own copy of:
 
 - **Repository checks** (`tools/scripts/check_repo.py`):
   - *files*: only the folders, file types and file names this repository uses; pictures must be
@@ -35,16 +34,16 @@ Two workflows run on every pull request. `check` also runs on every push to `mai
 - **Tests** (`tests/`): the patch tools on made-up files, and the checks themselves on bad input.
 - The same on **Windows**, and the **Lua syntax** of the mod's script.
 
-**`guard`** (`.github/workflows/guard.yml`) is the part a pull request cannot change. It runs
-from the `main` branch, never runs anything from the pull request, and uses `main`'s copy of the
-checker to apply the *files* and *privacy* rules to the pull request. For a pull request from a
-fork it also applies the *patches* rules with `main`'s copy of the patch tools, and refuses
-changes to `.github/` and to `tools/scripts/check_repo.py`. If you want to improve the checks or
-the patch format, open an issue or ask a maintainer to carry the change.
+**The maintainer's check.** The checks above are your pull request's own copy, and a pull request
+could edit them. So before anything is merged, a maintainer runs `main`'s copy of the *files*,
+*privacy* and *patches* rules over your pull request on their own machine
+(`tools/scripts/review_pr.py`). It reads your files straight out of git's store: nothing of your
+pull request is checked out, run or built. From a pull request that comes from a fork it also
+refuses changes to code a maintainer would end up running: the checks, the tests, the tools and
+the build script (`.github/`, `tests/`, `tools/`, `build.py`). If you want to improve those, open
+an issue or ask a maintainer to carry the change.
 
-`guard` looks at your pull request as it would be after merging, so it needs a pull request with
-no merge conflicts. If it says the merge preview is not of the latest push, fix the conflict (or
-wait a minute) and run it again.
+Your pull request needs to be free of merge conflicts with `main` for that check to work.
 
 Run the checks yourself before you push:
 
@@ -78,11 +77,17 @@ Run the checks yourself before you push:
 - Before merging a change to `patches/` or `src/lua/`: read the added lines, then build and try it
   in game. Build with **`main`'s copy of `build.py` and `tools/`** plus the pull request's
   `patches/` and `src/lua/` only. Do not run a stranger's build scripts on your own machine.
-- Never add a step to `guard.yml` that runs, installs or imports anything from the pull request.
-  The comment at the top of that file says why.
-- `guard`, `check`, `windows` and `lua` are meant to be required checks on `main`, with squash as
-  the only merge method. `guard` protects nothing if it is not required.
-- Delete a branch once it is merged. An old branch with an older `guard.yml` is a weaker door.
+- **Before merging any pull request**, from a checkout of `main` that is up to date with GitHub:
+  `python -I tools/scripts/review_pr.py <number>`. Merge only if it finds nothing (exit code 0;
+  2 means "could not check", never a pass), and merge with the command it prints, which names
+  the commit it judged so GitHub refuses if the pull request has moved. It works out by itself
+  whether the pull request is a branch of this repository or a stranger's. GitHub does not
+  enforce this step; it is on you.
+- `check`, `windows` and `lua` are meant to be required checks on `main`, with squash as the only
+  merge method (repository settings).
+- Do not add a `pull_request_target` workflow to run that check on GitHub. GitHub blocks the event
+  on public repositories by default, because a workflow of that kind that ever runs something
+  from a pull request hands the repository to a stranger. This repository leaves the block on.
 
 ## Other things worth knowing
 

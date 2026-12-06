@@ -8,7 +8,11 @@ name: check
 #
 # This workflow runs the pull request's own copy of the checks and tests, so a pull request can
 # change what it does. That is why it has read-only permissions, uses no secrets, and is not the
-# only judge: guard.yml runs the target branch's copy of the rules that must hold regardless.
+# only judge: before merging, a maintainer runs main's copy of the rules over the pull request
+# with tools/scripts/review_pr.py.
+#
+# There is deliberately no "pull_request_target" workflow doing that on GitHub. GitHub blocks that
+# event on public repositories by default, and this repository leaves the block on.
 
 on:
   pull_request:

@@ -28,12 +28,12 @@ Run:  python -I tools/scripts/check_repo.py          (exit code 0 = good, 1 = pr
                             instead of the checks: every <path> (a file or folder) must hold
                             exactly the same tracked files now as in <commit>
 
-How pull requests are guarded (.github/workflows/guard.yml): a pull request can edit this script
-and the workflow that runs it, so its own copy cannot be the judge of the rules that must hold
-whatever a pull request says. The guard workflow runs from the TARGET branch, never runs anything
-from the pull request, and uses the target branch's copy of this script, and of the patch tools,
-to check the pull request's files ("--root pr --only files,privacy,patches"). For a pull request
-from a fork it also refuses changes to the checks themselves ("--unchanged-since").
+How pull requests are judged: a pull request can edit this script and the workflow that runs it,
+so its own copy cannot be the only judge of the rules that must hold whatever a pull request
+says. Before merging, a maintainer runs tools/scripts/review_pr.py from a checkout of main. It
+uses main's copy of this script, and of the patch tools, to check the pull request's files (the
+files, privacy and patches rules, through run() below), and unchanged_since() to see whether the
+pull request changes the checks themselves. Nothing from the pull request is run.
 """
 import importlib.util
 import os
@@ -96,6 +96,9 @@ class NotACheckout(Exception):
     pass
 
 
+REV_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9^~_.-]*")
+
+
 def git(root, *args):
     return subprocess.run(["git", "-C", root] + list(args), capture_output=True)
 
@@ -118,9 +121,57 @@ class Tracked:
             if entry:
                 meta, path = entry.split("\t", 1)
                 self.modes[path], self.blobs[path] = meta.split(" ")[:2]
+        self.root = root
         self.all = sorted(self.modes)
         # only these are ever opened: a tracked link could point anywhere on the machine
         self.regular = [p for p in self.all if self.modes[p] in REGULAR_MODES and NAME_OK.fullmatch(p)]
+
+    def read(self, rel):
+        return read(self.root, rel)
+
+
+def tree_entries(repo, rev):
+    """{path: (mode, content id)} of every file in a commit, as git stores it."""
+    if not REV_OK.fullmatch(rev):
+        raise NotACheckout(f"not a commit name this script accepts: {show(rev)}")
+    out = git(repo, "ls-tree", "-r", "-z", rev)
+    if out.returncode != 0:
+        raise NotACheckout(f"git does not know the commit {show(rev)} in {repo}")
+    entries = {}
+    for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            mode, _kind, blob = meta.split(" ")
+            entries[path] = (mode, blob)
+    return entries
+
+
+class TrackedAt:
+    """The files of one commit, read straight from git's store.
+
+    Nothing is written to disk. That matters for a stranger's commit: writing its files out (a
+    checkout) lets git run filters such as git-lfs on them, lets two names that differ only in
+    capitals overwrite each other on Windows, and turns tracked links into real links.
+    """
+
+    def __init__(self, repo, rev):
+        self.repo = repo
+        entries = tree_entries(repo, rev)
+        self.modes = {p: mode for p, (mode, _blob) in entries.items()}
+        self.blobs = {p: blob for p, (_mode, blob) in entries.items()}
+        self.all = sorted(self.modes)
+        self.regular = [p for p in self.all if self.modes[p] in REGULAR_MODES and NAME_OK.fullmatch(p)]
+        self._cache = {}
+
+    def read(self, rel):
+        if rel not in self.regular:
+            raise OSError(f"{rel} is not an ordinary file in this commit")
+        if rel not in self._cache:
+            out = git(self.repo, "cat-file", "blob", self.blobs[rel])
+            if out.returncode != 0:
+                raise OSError(f"git could not read {rel}")
+            self._cache[rel] = out.stdout
+        return self._cache[rel]
 
 
 def load(name):
@@ -181,6 +232,13 @@ def place_problem(rel):
 
 def check_files(root, tracked):
     problems = []
+    folded = {}
+    for rel in tracked.all:
+        folded.setdefault(rel.casefold(), []).append(rel)
+    for names in folded.values():
+        if len(names) > 1:
+            problems.append(f"{' and '.join(show(n) for n in names)}: names that differ only in capitals; "
+                            "on Windows and macOS only one of them would exist")
     for rel in tracked.all:
         name = show(rel)
         if not NAME_OK.fullmatch(rel):
@@ -194,7 +252,7 @@ def check_files(root, tracked):
             problems.append(f"{name}: {why}")
             continue
         try:
-            data = read(root, rel)
+            data = tracked.read(rel)
         except OSError as e:
             problems.append(f"{name}: cannot be read ({show(e)})")
             continue
@@ -277,7 +335,7 @@ def check_patches(root, tracked):
     for rel in tracked.regular:
         if not rel.startswith("patches/") or not rel.endswith(".patch"):
             continue   # anything else under patches/ is the files check's business
-        data = read(root, rel)
+        data = tracked.read(rel)
         total += len(data)
         try:
             patch = ap.parse_patch(data, rel)
@@ -311,7 +369,7 @@ def read_text(root, tracked, rel, problems):
     if rel not in tracked.regular:
         problems.append(f"{rel} is missing")
         return None
-    text = as_text(read(root, rel))
+    text = as_text(tracked.read(rel))
     if text is None:
         problems.append(f"{rel} is not plain UTF-8 text")
     return text
@@ -351,7 +409,7 @@ def check_text(root, tracked):
     problems = []
     for rel in tracked.regular:
         if rel.endswith(".xml"):
-            text = as_text(read(root, rel))
+            text = as_text(tracked.read(rel))
             if text is None:
                 problems.append(f"{rel}: XML must be plain UTF-8 text")
                 continue
@@ -366,12 +424,12 @@ def check_text(root, tracked):
                 problems.append(f"{rel}: not well-formed XML ({show(e)})")
         if rel.endswith(".py"):
             try:
-                compile(read(root, rel), rel, "exec")   # compiles only; nothing in the file is run
+                compile(tracked.read(rel), rel, "exec")   # compiles only; nothing in the file is run
             except SyntaxError as e:
                 problems.append(f"{rel}:{e.lineno}: does not compile ({show(e.msg)})")
             except (ValueError, MemoryError, RecursionError, OverflowError) as e:
                 problems.append(f"{rel}: cannot be compiled ({type(e).__name__})")
-    build = as_text(read(root, "build.py")) if "build.py" in tracked.regular else None
+    build = as_text(tracked.read("build.py")) if "build.py" in tracked.regular else None
     mod_id = re.search(r'^MOD_ID = "([a-z_]+)"', build or "", re.M)
     if not mod_id:
         problems.append("could not find MOD_ID in build.py")
@@ -429,7 +487,7 @@ def check_privacy(root, tracked):
     for rel in tracked.regular:
         if is_picture(rel):
             continue   # the files check refuses pictures that carry camera or program data
-        text = as_text(read(root, rel))
+        text = as_text(tracked.read(rel))
         if text is None:
             continue   # the files check reports a file that is not text
         for n, line in enumerate(text.splitlines(), 1):
@@ -449,9 +507,14 @@ CHECKS = (("files", check_files), ("patches", check_patches), ("versions", check
           ("text", check_text), ("privacy", check_privacy))
 
 
-def run(root, only=None):
-    """All problems found, as (check name, message) pairs, and the number of tracked files."""
-    tracked = Tracked(root)
+def run(root, only=None, tracked=None):
+    """All problems found, as (check name, message) pairs, and the number of tracked files.
+
+    The files are those git tracks in the checkout <root>, or the list given as <tracked>
+    (a TrackedAt reads a commit without checking it out).
+    """
+    if tracked is None:
+        tracked = Tracked(root)
     problems = []
     if not tracked.all:
         problems.append(("files", "git tracks no files here; an empty list must not count as a pass"))
@@ -465,26 +528,22 @@ def run(root, only=None):
     return problems, len(tracked.all)
 
 
-REV_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9^~_.-]*")
-
-
 def unchanged_since(root, rev, paths):
     """Problems if any of the paths (files or folders) differs between commit <rev> and the files
     tracked now. It compares what git stores (mode and content id), not files on disk, so nothing
     a checkout does to a file on the way out can hide a change."""
     tracked = Tracked(root)
-    if not REV_OK.fullmatch(rev):
-        raise NotACheckout(f"not a commit name this script accepts: {show(rev)}")
-    out = git(root, "ls-tree", "-r", "-z", rev)
-    if out.returncode != 0:
-        raise NotACheckout(f"git does not know the commit {show(rev)} in {root}")
-    before = {}
-    for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
-        if entry:
-            meta, path = entry.split("\t", 1)
-            mode, _kind, blob = meta.split(" ")
-            before[path] = (mode, blob)
+    before = tree_entries(root, rev)
     now = {p: (tracked.modes[p], tracked.blobs[p]) for p in tracked.all}
+    return differences(before, now, paths)
+
+
+def changed_between(repo, before_rev, after_rev, paths):
+    """The same comparison between two commits, neither of them checked out."""
+    return differences(tree_entries(repo, before_rev), tree_entries(repo, after_rev), paths)
+
+
+def differences(before, now, paths):
     problems = []
     for path in paths:
         prefix = path.rstrip("/") + "/"
