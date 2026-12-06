@@ -1,0 +1,54 @@
+name: guard
+
+# The rules a pull request cannot argue with: no game files, no personal data, and (from a fork)
+# no changes to the checks themselves.
+#
+# WHY THIS IS A SEPARATE WORKFLOW
+# check.yml runs on "pull_request", which means GitHub runs the PULL REQUEST'S copy of that
+# workflow and of every script it calls. A pull request could simply edit them to say "all good".
+# This workflow runs on "pull_request_target": GitHub takes it, and the checker it runs, from the
+# TARGET branch. Nothing a pull request contains can change what happens here.
+#
+# THE ONE RULE FOR EDITING THIS FILE
+# "pull_request_target" is dangerous when it RUNS code from the pull request, because the job
+# belongs to this repository, not to the fork. So here the pull request is only ever DATA:
+#   - it is checked out into the folder "pr" and nothing in "pr" is ever executed, imported,
+#     installed or built. No "pip install", no "npm", no script from "pr", no action from "pr".
+#   - the checker that reads it is the target branch's copy, at the top of the workspace.
+#   - the job can only read (permissions below), holds no secrets, and keeps no credentials.
+# Do not add a step that breaks any of those.
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the target branch (trusted; this is where the checker comes from)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the pull request as it would be after merging (data only, never run)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          path: pr
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: No game files, no personal data (judged by the target branch's checker)
+        run: python -I tools/scripts/check_repo.py --root pr --only files,privacy
+      - name: A pull request from a fork may not change the checks
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: python -I tools/scripts/check_repo.py --root pr --unchanged . .github tools/scripts/check_repo.py

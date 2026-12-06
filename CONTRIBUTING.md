@@ -6,36 +6,51 @@ this repository looks the way it does.
 ## The two rules
 
 1. **No game files, ever.** Nothing extracted from Kingdom Come: Deliverance II goes in here: no
-   `.gfx` or `.pak` files, no decompiled scripts, no data tables, nothing generated from them.
-   They belong to Warhorse Studios. A pull request that adds any is closed.
+   `.gfx` or `.pak` files, no decompiled scripts, no data tables, nothing generated from them,
+   under any name or in any folder. They belong to Warhorse Studios. A pull request that adds any
+   is closed.
 2. **Edits to the game's scripts travel as patches.** The mod changes three of the game's screens.
    Our changes to them live in `patches/` as "add these lines, take out those" files, made by
-   `tools/scripts/make_patches.py`. Do not paste game code into a patch by hand, and keep the
-   game lines you replace to the few you must.
+   `tools/scripts/make_patches.py`. Do not paste game code into a patch, and keep the game lines
+   you replace to the few you must.
 
 ## What the automatic checks do
 
-Every pull request and every push to `main` runs `.github/workflows/check.yml`:
+Two workflows run on every pull request. `check` also runs on every push to `main`.
 
-- **Repository checks** (`tools/scripts/check_repo.py`): no game files or build output tracked,
-  no large or binary files that do not belong, every patch well formed and aimed at a known file,
-  very little game text inside the patches, version numbers in step, XML well formed, Python
-  compiles, no personal folder paths or e-mail addresses.
+**`check`** (`.github/workflows/check.yml`) runs your pull request's own copy of:
+
+- **Repository checks** (`tools/scripts/check_repo.py`):
+  - *files*: only the folders, file types and file names this repository uses; pictures must be
+    real pictures and everything else plain UTF-8 text; no links, no submodules, nothing over 1 MB.
+  - *patches*: every patch is sound without the game file (hunks in order, inside the file, line
+    counts add up), aims at a file the build knows, and the game lines taken out by all patches
+    together stay under a small limit.
+  - *versions*: `VERSION` and `GAME_VERSION` in `build.py` agree with the readme and the patch tool.
+  - *text*: our XML is well formed, our Python compiles.
+  - *privacy*: no personal folder paths (`C:\Users\<name>`, `/Users/<name>`, `/home/<name>`) and
+    no e-mail addresses in tracked text.
 - **Tests** (`tests/`): the patch tools on made-up files, and the checks themselves on bad input.
-- **Lua syntax** of the mod's script.
-- The checks and tests run on Linux and on Windows.
+- The same on **Windows**, and the **Lua syntax** of the mod's script.
 
-Run them yourself before you push:
+**`guard`** (`.github/workflows/guard.yml`) is the part a pull request cannot change. It runs
+from the `main` branch, never runs anything from the pull request, and uses `main`'s copy of the
+checker to apply the *files* and *privacy* rules to the pull request. For a pull request from a
+fork it also refuses changes to `.github/` and to `tools/scripts/check_repo.py`. If you want to
+improve the checks, open an issue or ask a maintainer to carry the change.
+
+Run the checks yourself before you push:
 
     python -I tools/scripts/check_repo.py
     python -I -m unittest discover -s tests
 
 ## What the checks cannot do
 
-They cannot build the mod or start the game, because that needs the game's files. So a green
-check does **not** mean a change works. Any change to `patches/`, `src/lua/` or the build is
-built and tried in game by a maintainer before it is merged. Say in your pull request what you
-tried, on which game version and store.
+- **They cannot tell whose words a line is.** A patch's added lines, a paragraph in the docs or a
+  picture could still be game material. A person reads every pull request for that.
+- **They cannot build the mod or start the game**, because that needs the game's files. A green
+  check does not mean a change works. Say in your pull request what you tried, on which game
+  version and store.
 
 ## Making a change to the screens
 
@@ -45,7 +60,19 @@ tried, on which game version and store.
    (the decompiler has a few).
 3. Build with `python -I build.py --install` and try it in game.
 4. Run `python -I tools/scripts/make_patches.py` to refresh `patches/`.
-5. Commit the changed patch files (never `src/` or `vanilla/`; `.gitignore` keeps them out).
+5. Commit the changed patch files. The edited game scripts under `src/` and everything in
+   `vanilla/` stay on your machine (`.gitignore` keeps them out). The two folders under `src/`
+   that are entirely ours, `src/lua/` and `src/localization/`, are tracked and edited directly.
+
+## For maintainers
+
+- Merge by **squashing**. The checks look at the files a pull request ends with, not at every
+  commit on the way, so a file added and removed again must not reach `main`'s history.
+- Before merging a change to `patches/` or `src/lua/`: read the added lines, then build and try it
+  in game. Build with **`main`'s copy of `build.py` and `tools/`** plus the pull request's
+  `patches/` and `src/lua/` only. Do not run a stranger's build scripts on your own machine.
+- Never add a step to `guard.yml` that runs, installs or imports anything from the pull request.
+  The comment at the top of that file says why.
 
 ## Other things worth knowing
 
