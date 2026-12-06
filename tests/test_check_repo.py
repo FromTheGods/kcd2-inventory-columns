@@ -52,10 +52,14 @@ def remove_tree(path):
 class FakeTracked:
     """Stands in for check_repo.Tracked: a list of paths with their git modes."""
 
-    def __init__(self, modes):
+    def __init__(self, modes, root):
         self.modes = dict(modes)
+        self.root = root
         self.all = sorted(self.modes)
         self.regular = [p for p in self.all if self.modes[p] in cr.REGULAR_MODES and cr.NAME_OK.fullmatch(p)]
+
+    def read(self, rel):
+        return cr.read(self.root, rel)
 
 
 class TempRepo(unittest.TestCase):
@@ -78,7 +82,7 @@ class TempRepo(unittest.TestCase):
         del self.modes[rel]
 
     def tracked(self):
-        return FakeTracked(self.modes)
+        return FakeTracked(self.modes, self.root)
 
     def copy_real(self, rel):
         with open(os.path.join(ROOT, *rel.split("/")), "rb") as f:
@@ -158,6 +162,13 @@ class Files(TempRepo):
         self.put("docs/huge.jpg", JPG_START + b"\0" * (room + 1) + JPG_END)
         self.put("docs/fine.jpg", JPG_START + b"\0" * room + JPG_END)
         self.assertOneProblem(cr.check_files, "huge.jpg")
+
+    def test_names_that_differ_only_in_capitals_are_refused(self):
+        self.put("docs/Notes.md")
+        self.put("docs/notes.md", on_disk=False)
+        self.put("docs/other.md")
+        problems = self.problems(cr.check_files)
+        self.assertEqual(len([p for p in problems if "differ only in capitals" in p]), 1, problems)
 
     def test_gitattributes_is_refused_anywhere(self):
         self.refused(".gitattributes", "docs/.gitattributes", ".github/.gitattributes")
@@ -613,6 +624,69 @@ class RealIndex(unittest.TestCase):
         problems, count = cr.run(empty, only=["privacy"])
         self.assertEqual(count, 0)
         self.assertEqual(len(problems), 1, problems)
+
+
+class ReadingACommit(unittest.TestCase):
+    """TrackedAt: the files of a commit, read from git's store with nothing checked out."""
+
+    def setUp(self):
+        self.root = git_repo(self, {"README.md": b"hello\n", "docs/notes.md": b"first\n"}, commit=True)
+
+    def commit(self, files=None, entries=()):
+        write_files(self.root, files or {})
+        for mode, rel, data in entries:
+            run_git(self.root, "update-index", "--add", "--cacheinfo", f"{mode},{blob(self.root, data)},{rel}")
+        run_git(self.root, "commit", "-q", "-m", "next")
+        return run_git(self.root, "rev-parse", "HEAD").stdout.decode("ascii").strip()
+
+    def test_it_reads_the_named_commit_not_the_files_on_disk(self):
+        first = run_git(self.root, "rev-parse", "HEAD").stdout.decode("ascii").strip()
+        second = self.commit({"docs/notes.md": b"second\n"})
+        with open(os.path.join(self.root, "docs", "notes.md"), "wb") as f:
+            f.write(b"edited on disk, not committed\n")
+        self.assertEqual(cr.TrackedAt(self.root, first).read("docs/notes.md"), b"first\n")
+        self.assertEqual(cr.TrackedAt(self.root, second).read("docs/notes.md"), b"second\n")
+
+    def test_the_checks_run_on_a_commit(self):
+        bad = self.commit({"vanilla/x.as": b"game code\n",
+                           "docs/notes.md": ("in C:" + "\\Users\\" + "somebody\\x\n").encode("utf-8")})
+        run_git(self.root, "rm", "-q", "-r", "vanilla")
+        run_git(self.root, "commit", "-q", "-m", "tidy")       # the checkout no longer has the game file
+        problems, count = cr.run(self.root, only=["files", "privacy"], tracked=cr.TrackedAt(self.root, bad))
+        rules = sorted(rule for rule, _message in problems)
+        self.assertEqual(rules, ["files", "privacy"], problems)
+        self.assertEqual(count, 3)
+
+    def test_two_names_differing_only_in_capitals_are_both_seen(self):
+        rev = self.commit(entries=[("100644", "docs/ZZ.md", b"PK\x03\x04binary"), ("100644", "docs/zz.md", b"fine\n")])
+        tracked = cr.TrackedAt(self.root, rev)
+        self.assertEqual(tracked.read("docs/ZZ.md"), b"PK\x03\x04binary")
+        self.assertEqual(tracked.read("docs/zz.md"), b"fine\n")
+        problems = cr.check_files(self.root, tracked)
+        self.assertTrue(any("differ only in capitals" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("docs/ZZ.md: is not plain UTF-8") for p in problems), problems)
+
+    def test_a_link_in_a_commit_is_listed_and_cannot_be_read(self):
+        rev = self.commit(entries=[("120000", "docs/link.md", b"../secret")])
+        tracked = cr.TrackedAt(self.root, rev)
+        self.assertIn("docs/link.md", tracked.all)
+        self.assertNotIn("docs/link.md", tracked.regular)
+        with self.assertRaises(OSError):
+            tracked.read("docs/link.md")
+
+    def test_an_unknown_or_odd_commit_name_is_refused(self):
+        for bad in ("no-such-commit", "--output=x", "HEAD; echo x", ""):
+            with self.assertRaises(cr.NotACheckout, msg=bad):
+                cr.TrackedAt(self.root, bad)
+
+    def test_changed_between_compares_two_commits(self):
+        first = run_git(self.root, "rev-parse", "HEAD").stdout.decode("ascii").strip()
+        second = self.commit({"docs/notes.md": b"second\n", "docs/new.md": b"new\n"})
+        self.assertEqual(cr.changed_between(self.root, first, second, ["docs"]),
+                         ["docs/new.md: added", "docs/notes.md: changed"])
+        self.assertEqual(cr.changed_between(self.root, first, second, ["README.md"]), [])
+        self.assertEqual(cr.changed_between(self.root, second, first, ["docs"]),
+                         ["docs/new.md: removed", "docs/notes.md: changed"])
 
 
 class WholeRepo(unittest.TestCase):

@@ -4,24 +4,32 @@ Why this exists: the checks GitHub runs on a pull request (.github/workflows/che
 pull request's OWN copy of the checker, so a pull request can edit them to say "all good". The
 usual way to run a trusted copy on GitHub is a "pull_request_target" workflow, which GitHub
 blocks on public repositories by default, for good reason. Rather than switch that protection
-off, the trusted run happens here: this checkout's copy of the checker (keep it on main) judges
-the pull request's files.
+off, the trusted run happens here: main's copy of the checker judges the pull request.
 
 What it does:
-  1. fetches the pull request as GitHub would merge it (refs/pull/<number>/merge)
-  2. writes those files into a scratch folder OUTSIDE this checkout. They are only ever read.
-     Nothing from the pull request is run, imported, installed or built.
-  3. applies this checkout's rules to them: files, privacy and patches (check_repo.py)
-  4. says whether the pull request changes the checks themselves
-  5. removes the scratch folder again
+  1. fetches the pull request from GitHub, both as it is (refs/pull/<n>/head) and as GitHub would
+     merge it (refs/pull/<n>/merge), into git's store. NO FILE of the pull request is written to
+     a folder: its contents are read straight out of git's store. Nothing from the pull request
+     is checked out, run, imported, installed or built.
+  2. makes sure it is judging the right thing: the merge preview is of the pull request's latest
+     commit, and this checkout is main at exactly the commit the pull request would merge into,
+     with no edits to the checks lying around.
+  3. applies main's rules to the pull request's files: files, privacy and patches (check_repo.py)
+  4. lists every change the pull request makes to code a maintainer would later run or rely on:
+     the checks, the tests, the tools and build.py. From a stranger that is a reason not to merge
+     as it is. From a branch of this repository itself it is listed for reading.
+  5. removes what it fetched
 
-Run from a checkout of main:
+Run from a checkout of main, up to date with GitHub:
 
-    python -I tools/scripts/review_pr.py <number>           a stranger's pull request
-    python -I tools/scripts/review_pr.py <number> --own     a maintainer's own branch: changes
-                                                            to the checks are listed, not refused
+    python -I tools/scripts/review_pr.py <number>
 
-Exit code 0 = nothing found, 1 = problems, 2 = could not be checked.
+Exit code 0 = nothing found, 1 = problems, 2 = could not be checked (never read 2 as a pass).
+
+When it finds nothing, merge with the commit it names, so GitHub refuses if the pull request
+has moved since:
+
+    gh pr merge <number> --squash --match-head-commit <the commit it printed>
 
 What it cannot do, so a person must: read the lines the patches add (are they ours, or pasted
 game code?), look at new pictures and prose, and try the change in game. When you build a
@@ -30,18 +38,14 @@ src/lua/. Do not run a stranger's scripts.
 """
 import importlib.util
 import os
-import shutil
-import stat
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RULES = ("files", "privacy", "patches")
-# what a stranger's pull request may not change: the checks, and the tools that judge patches
-PINNED = (".github", "tools/scripts/check_repo.py", "tools/scripts/review_pr.py",
-          "tools/scripts/apply_patches.py", "tools/scripts/make_patches.py", "tests")
+# Code a maintainer runs or relies on. A change here is listed, and from a stranger it is refused.
+PINNED = (".github", "tests", "tools", "build.py")
 
 
 class ReviewError(Exception):
@@ -56,98 +60,96 @@ def load(name):
     return mod
 
 
-def git(repo, *args, check=True):
-    # core.symlinks=false: a link in the pull request is written as a small text file, never as a link
-    done = subprocess.run(["git", "-C", repo, "-c", "core.symlinks=false", "-c", "core.autocrlf=false",
-                           "-c", "advice.detachedHead=false"] + list(args), capture_output=True)
-    if check and done.returncode != 0:
-        raise ReviewError("git " + " ".join(args[:2]) + " failed: "
-                          + done.stderr.decode("utf-8", errors="replace").strip()[:300])
-    return done.stdout.decode("utf-8", errors="replace").strip()
-
-
-def remove_tree(path):
-    def writable(func, p, _exc):
-        os.chmod(p, stat.S_IWRITE)
-        func(p)
-    if os.path.isdir(path):
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=writable)
-        else:
-            shutil.rmtree(path, onerror=writable)
+def git(repo, *args):
+    """Run git; returns (exit code, output)."""
+    done = subprocess.run(["git", "-C", repo] + list(args), capture_output=True)
+    return done.returncode, done.stdout.decode("utf-8", errors="replace").strip()
 
 
 def review(repo, number, remote="origin", rules=RULES, pinned=PINNED):
-    """Judge pull request <number> with this checkout's checker.
+    """Judge pull request <number> with this checkout's checker, without checking it out.
 
-    Returns dict(head=..., base=..., problems=[(rule, message)], changed=[message]).
+    Returns dict(head, base, files, problems=[(rule, message)], changed=[message], own=bool).
+    Raises ReviewError when it cannot be sure what it would be judging.
     """
     cr = load("check_repo")
-    if not str(number).isdigit():
+    if not (isinstance(number, (int, str)) and str(number).isascii() and str(number).isdigit()):
         raise ReviewError(f"not a pull request number: {number!r}")
-    # Fetch into a name of our own, so a failed fetch can never leave an older pull request's
-    # commit behind to be judged by mistake.
-    ref = f"refs/review/pr-{number}"
-    git(repo, "update-ref", "-d", ref, check=False)
-    scratch = tempfile.mkdtemp(prefix="review_pr_")
-    tree = os.path.join(scratch, "pr")
+    number = str(int(number))
+    merge_ref, head_ref = f"refs/review/pr-{number}-merge", f"refs/review/pr-{number}-head"
     try:
-        fetched = subprocess.run(["git", "-C", repo, "fetch", "--quiet", "--no-tags", remote,
-                                  f"+refs/pull/{number}/merge:{ref}"], capture_output=True)
-        merge = git(repo, "rev-parse", "--verify", "--quiet", ref + "^{commit}", check=False)
-        parents = git(repo, "rev-list", "--parents", "-n", "1", merge, check=False).split() if merge else []
-        if fetched.returncode != 0 or len(parents) != 3 or parents[0] != merge:
-            raise ReviewError(f"could not fetch a merge preview of pull request {number} from {remote}. "
+        # start from nothing, so a failed fetch can never leave an older commit to be judged
+        for ref in (merge_ref, head_ref):
+            git(repo, "update-ref", "-d", ref)
+        code, _out = git(repo, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
+                         remote, f"+refs/pull/{number}/merge:{merge_ref}", f"+refs/pull/{number}/head:{head_ref}")
+        _c1, merge = git(repo, "rev-parse", "--verify", "--quiet", merge_ref + "^{commit}")
+        _c2, latest = git(repo, "rev-parse", "--verify", "--quiet", head_ref + "^{commit}")
+        parents = git(repo, "rev-list", "--parents", "-n", "1", merge)[1].split() if merge else []
+        if code != 0 or not latest or len(parents) != 3 or parents[0] != merge:
+            raise ReviewError(f"could not fetch pull request {number} and its merge preview from {remote}. "
                               "It may not exist, be closed, or have a merge conflict with main.")
         _merge, base, head = parents
-        git(repo, "worktree", "add", "--quiet", "--detach", tree, merge)
-        problems, count = cr.run(tree, only=list(rules))
-        changed = cr.unchanged_since(tree, "HEAD^1", list(pinned))
-        # a pinned path that exists on neither side is not a change
-        changed = [c for c in changed if "nothing by that name" not in c]
-        return dict(head=head, base=base, files=count, problems=problems, changed=changed)
+        if head != latest:
+            raise ReviewError(f"GitHub's merge preview is of {head[:12]}, but the pull request is now at "
+                              f"{latest[:12]}. The preview is still being rebuilt, or there is a merge conflict. "
+                              "Try again in a minute.")
+        here = git(repo, "rev-parse", "HEAD")[1]
+        if here != base:
+            raise ReviewError(f"this checkout is at {here[:12]}, but the pull request would merge into {base[:12]}. "
+                              "Run this from main, up to date with GitHub (git switch main; git pull).")
+        dirty = git(repo, "status", "--porcelain", "--", *pinned)[1]
+        if dirty:
+            raise ReviewError("this checkout has uncommitted changes to the checks or tools, so the rules it "
+                              "would apply are not main's:\n" + dirty)
+        tracked = cr.TrackedAt(repo, merge)
+        problems, count = cr.run(repo, only=list(rules), tracked=tracked)
+        changed = cr.changed_between(repo, base, merge, list(pinned))
+        # Ours or a stranger's? Only people who can push to the repository can make a branch
+        # there, so: ours if the pull request's commit is the tip of a branch on the remote.
+        code, heads = git(repo, "ls-remote", "--heads", remote)
+        if code != 0:
+            raise ReviewError(f"could not list the branches of {remote}")
+        own = head in {line.split()[0] for line in heads.splitlines() if line.strip()}
+        return dict(head=head, base=base, files=count, problems=problems, changed=changed, own=own)
     finally:
-        git(repo, "worktree", "remove", "--force", tree, check=False)
-        git(repo, "worktree", "prune", check=False)
-        git(repo, "update-ref", "-d", ref, check=False)
-        remove_tree(scratch)
+        for ref in (merge_ref, head_ref):
+            git(repo, "update-ref", "-d", ref)
 
 
-def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    flags = [a for a in argv if a.startswith("--")]
-    if len(args) != 1 or any(f != "--own" for f in flags):
+def main(argv, repo=ROOT, remote="origin"):
+    if len(argv) != 1 or argv[0].startswith("-"):
         print(__doc__)
         return 2
-    own = "--own" in flags
-    branch = git(ROOT, "rev-parse", "--abbrev-ref", "HEAD", check=False)
-    if branch != "main":
-        print(f"NOTE: this checkout is on '{branch}', not main. The rules applied are this branch's copy.")
+    number = argv[0]
     try:
-        result = review(ROOT, args[0])
+        result = review(repo, number, remote=remote)
     except Exception as e:   # anything unexpected must not read as a pass
-        print(f"Could not check pull request {args[0]}: {type(e).__name__}: {e}")
+        print(f"Could not check pull request {number}: {type(e).__name__}: {e}")
+        print("NOT CHECKED. Do not merge on the strength of this run.")
         return 2
-    print(f"Pull request {args[0]}: judged commit {result['head'][:12]} merged into main at {result['base'][:12]} "
-          f"({result['files']} files).")
+    whose = "a branch of this repository" if result["own"] else "a stranger's pull request (from a fork)"
+    print(f"Pull request {number}: {whose}.")
+    print(f"Judged commit {result['head']} as merged into main at {result['base'][:12]} ({result['files']} files).")
     for rule, message in result["problems"]:
         print(f"[{rule}] {message}")
     for message in result["changed"]:
-        print(f"[checks changed] {message}")
-    bad = bool(result["problems"]) or (bool(result["changed"]) and not own)
+        print(f"[code changed] {message}")
     print()
-    if result["changed"] and own:
-        print("This pull request changes the checks. Fine for a maintainer's branch; read those changes.")
-    if result["changed"] and not own:
-        print("A stranger's pull request may not change the checks or the patch tools. "
-              "If this is your own branch, run again with --own.")
+    bad = bool(result["problems"])
+    if result["changed"] and result["own"]:
+        print("It changes the checks, tests, tools or build script (listed above). Allowed for a branch of this "
+              "repository; read those changes before merging.")
+    if result["changed"] and not result["own"]:
+        bad = True
+        print("A stranger's pull request may not change the checks, tests, tools or build script: a maintainer "
+              "would end up running that code. Ask for the change without them, or carry it over yourself.")
     if bad:
         print("NOT OK to merge as it is.")
         return 1
     print("Nothing found by the rules (files, privacy, patches).")
     print("Still yours to do: read the added patch lines and any new pictures or text, and try it in game.")
-    print("Before merging, check on the pull request page that its latest commit is still "
-          f"{result['head'][:12]}.")
+    print(f"To merge exactly what was judged:  gh pr merge {int(number)} --squash --match-head-commit {result['head']}")
     return 0
 
 
