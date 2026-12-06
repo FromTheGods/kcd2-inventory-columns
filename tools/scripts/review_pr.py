@@ -18,7 +18,8 @@ What it does:
   4. lists every change the pull request makes to code a maintainer would later run or rely on:
      the checks, the tests, the tools and build.py. From a stranger that is a reason not to merge
      as it is. From a branch of this repository itself it is listed for reading.
-  5. removes what it fetched
+  5. removes the names it fetched under. The fetched contents stay in git's store, unreachable
+     and never pushed, until git's own clean-up removes them.
 
 Run from a checkout of main, up to date with GitHub:
 
@@ -97,7 +98,9 @@ def review(repo, number, remote="origin", rules=RULES, pinned=PINNED):
         here = git(repo, "rev-parse", "HEAD")[1]
         if here != base:
             raise ReviewError(f"this checkout is at {here[:12]}, but the pull request would merge into {base[:12]}. "
-                              "Run this from main, up to date with GitHub (git switch main; git pull).")
+                              "Run this from main, up to date with GitHub (git switch main; git pull). If it "
+                              "already is, GitHub's merge preview is older than main: open the pull request "
+                              "page, wait a minute and try again.")
         dirty = git(repo, "status", "--porcelain", "--", *pinned)[1]
         if dirty:
             raise ReviewError("this checkout has uncommitted changes to the checks or tools, so the rules it "
@@ -143,7 +146,9 @@ def main(argv, repo=ROOT, remote="origin"):
     if result["changed"] and not result["own"]:
         bad = True
         print("A stranger's pull request may not change the checks, tests, tools or build script: a maintainer "
-              "would end up running that code. Ask for the change without them, or carry it over yourself.")
+              "would end up running that code. Ask for the change without them, or make that change again "
+              "in a commit of your own after reading it. Do not push the stranger's commit to a branch here: "
+              "that would only make this tool treat it as ours.")
     if bad:
         print("NOT OK to merge as it is.")
         return 1
