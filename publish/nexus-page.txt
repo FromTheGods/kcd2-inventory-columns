@@ -1,0 +1,122 @@
+NEXUS MODS PAGE - TEXT TO PASTE
+(Everything between the ===== lines is one field on the Nexus form.)
+
+
+===== MOD NAME =====
+Inventory Columns and Auto Equip
+
+
+===== SUMMARY (short description) =====
+Seven sortable columns in the inventory list (charisma, conspicuousness, visibility, noise, stab, slash, blunt) and one-key auto equip for best protection, charisma or stealth. Fills all three outfits at once.
+
+
+===== CATEGORY =====
+User Interface
+
+
+===== TAGS =====
+AI-Generated Content   (required by Nexus: most of the code was written with an AI assistant)
+Quality of Life, Inventory, UI
+
+
+===== VERSION =====
+0.10.0
+
+
+===== GAME VERSION =====
+1.5.6
+
+
+===== DESCRIPTION (BBCode) =====
+[size=5][b]Inventory Columns and Auto Equip[/b][/size]
+
+See what your gear is really worth without opening every item, and put on the best outfit for the job with one key.
+
+Built for game version [b]1.5.6[/b]. Mouse and keyboard.
+
+[size=4][b]What it does[/b][/size]
+[list]
+[*][b]Seven new columns[/b] in the inventory list, each with the game's own icon: charisma, conspicuousness, visibility, noise, stab, slash, blunt. Click an icon to sort by it. Click again to flip the order.
+[*]The numbers are what the item is worth [b]right now[/b]: quality, wear and dirt are counted. On clothing, stab/slash/blunt are armour. On weapons they are damage.
+[*][b]Auto equip.[/b] Four buttons at the top left of the list, or the keys:
+[list]
+[*][b]F6[/b] best protection (also picks your best weapon; the game asks which slot, press E)
+[*][b]F7[/b] best charisma
+[*][b]F8[/b] best stealth (quiet, dark, covered; never wears helmet, mail or plate)
+[*][b]F9[/b] balanced
+[/list]
+[*][b]All three outfits at once.[/b] Three small shields in the bar under the list show a goal for each outfit. Click one to change its goal, then click "Set all 3" or press [b]F10[/b].
+[*]Skips gear under 10% condition and gear you lack the strength or agility for.
+[*]One extra column on chest and loot screens. Click its icon to step through the numbers.
+[/list]
+The keys only work while the inventory is open.
+
+[size=4][b]Why the charisma and stealth goals are right[/b][/size]
+The game does not average your clothes. We measured it in game, one piece at a time:
+[list]
+[*]Your body is split into parts, and each part only counts the [b]outermost[/b] piece on it.
+[*]Bare skin counts as zero charisma, and is very conspicuous.
+[*]Noise is the exception: every piece you wear adds noise, even a hidden one.
+[/list]
+So a fine shirt under a plain coat is worth nothing. The goals score the whole outfit the way the game does, and take off a plain outer piece when it hides a better one.
+
+[size=4][b]Install[/b][/size]
+Unzip. You get a folder named [b]inventory_columns[/b].
+[list]
+[*][b]Steam, Epic, GOG:[/b] put it in [font=Courier New]<game folder>\Mods\[/font] (make the Mods folder if there is none).
+[*][b]PC Game Pass / Xbox app:[/b] put it in [font=Courier New]Documents\kingdomcome_mods\[/font] (not the game folder).
+[/list]
+[b]Do not make a mod_order.txt for it.[/b] If you have one, add a line [font=Courier New]inventory_columns[/font]. With that file present the game loads only the mods listed in it.
+
+To remove: delete the folder. Saves are not touched.
+
+[size=4][b]Good to know[/b][/size]
+[list]
+[*][b]Game updates:[/b] the mod replaces three of the game's screen files, so it is locked to game version 1.5.6. After a game update the game switches the mod off by itself until a new version is posted. Your inventory will look like the normal game again; nothing breaks.
+[*][b]Conflicts:[/b] it will clash with other mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods). Mods that only rename or re-sort items are fine.
+[*][b]Tested on:[/b] PC Game Pass and Steam, mouse and keyboard. Not tested on Epic or GOG, or with a controller.
+[*]Trader screens and the chest/loot column have had little testing.
+[*]Belts and pouches show no numbers. A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
+[*]Balanced (F9) uses a rougher rule for its charisma part.
+[*]Your outfit goal picks reset when you close the game.
+[/list]
+
+[size=4][b]How it was made[/b][/size]
+The code was written with Claude (Anthropic's AI assistant), directed and tested by me. The screen files were edited with JPEXS Free Flash Decompiler. No other mod's work is included.
+Source and build notes: [url=https://github.com/FromTheGods/kcd2-inventory-columns]GitHub[/url]
+
+[size=4][b]Found a problem?[/b][/size]
+Post it here with your game version, your store (Steam, Game Pass, Epic, GOG) and a screenshot. If the mod does not show up at all, check for a mod_order.txt first.
+
+
+===== CHANGELOG =====
+0.10.0
+- First public version.
+- The mod now tells the game which version it is built for (1.5.6), so a game update switches it off instead of breaking the inventory.
+
+0.9
+- List columns spaced out so big numbers no longer touch the outfit shield, the quality mark or each other.
+
+0.8
+- Best charisma and best stealth now score the outfit by what shows on each body part, the way the game does. Before this the charisma goal could lower charisma.
+- The outfit shields in the bottom bar no longer cover a long weight number.
+
+0.7
+- Hover text on the auto equip buttons and outfit shields.
+
+
+===== PERMISSIONS (suggested settings) =====
+Upload to other sites:            not without permission
+Modify and release fixes:         ask me first
+Use assets in other mods:         ask me first
+Forks / parallel versions:        Ask Me (the Nexus default)
+AI training / tool usage:         your choice (Nexus default is Ask Me)
+Donations:                        OFF  (the game's modding terms and Nexus both rule out asking for donations)
+
+
+===== REQUIREMENTS =====
+None. No other mod is needed.
+
+
+===== IMAGES =====
+publish\images\  - cover picture first, then the screenshots, in number order.

@@ -1,0 +1,19 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: character/scripts/frame_1/DoAction.as
+vanilla: as/ApseCharacter/scripts/frame_1/DoAction.as
+vanilla-sha256: 73a8dd30b1d5499a42d03a9c1f680ce66e03da30114316470d69b2ad1edfbd56
+vanilla-bytes: 22298
+vanilla-lines: 569
+result-sha256: e6656241333e3ed810dd71cf3b4ab598d89fe40342d61db9d1c5231322f53ccf
+result-bytes: 21838
+result-lines: 573
+result-bom: no
+result-eol: lf
+---
+@ -52,0 +52,4
++}
++function fc_xsOutfitNext()
++{
++   flash.external.ExternalInterface.call("onOutfitClicked",Enum.OUTFIT_NEXT);

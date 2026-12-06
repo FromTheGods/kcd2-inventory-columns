@@ -1,0 +1,8 @@
+<Table>
+  <Row><Cell>ui_xs_tip_protection</Cell><Cell>Auto equip: best protection (F6)</Cell><Cell>Auto equip: best protection (F6)</Cell></Row>
+  <Row><Cell>ui_xs_tip_charisma</Cell><Cell>Auto equip: best charisma (F7)</Cell><Cell>Auto equip: best charisma (F7)</Cell></Row>
+  <Row><Cell>ui_xs_tip_stealth</Cell><Cell>Auto equip: best stealth (F8)</Cell><Cell>Auto equip: best stealth (F8)</Cell></Row>
+  <Row><Cell>ui_xs_tip_balanced</Cell><Cell>Auto equip: balanced (F9)</Cell><Cell>Auto equip: balanced (F9)</Cell></Row>
+  <Row><Cell>ui_xs_tip_all</Cell><Cell>Fill all three outfits with the goals shown (F10)</Cell><Cell>Fill all three outfits with the goals shown (F10)</Cell></Row>
+  <Row><Cell>ui_xs_tip_pick</Cell><Cell>Click to change the goal for this outfit</Cell><Cell>Click to change the goal for this outfit</Cell></Row>
+</Table>

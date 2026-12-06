@@ -1,0 +1,170 @@
+# Engineering notes
+
+How the mod is built, the rules it relies on, and the traps found on the way. Written as the work went, so it reads as a log in places.
+
+Adds seven sortable columns to the inventory list: charisma, conspicuousness, visibility, noise,
+stab, slash, blunt. Stab, slash and blunt are armour on clothing and damage on weapons.
+
+Built for game version 1.5.6, PC Game Pass copy. Installed to `Documents\kingdomcome_mods\inventory_columns`.
+
+## Build
+
+    python -I build.py            build only
+    python -I build.py --install  build and copy into the mods folder
+    python -I build.py --dist     also make dist/InventoryColumns-<version>.zip (mod folder + dist-src/README.txt)
+
+Needs Java on PATH. FFDec 26.6.0 is unpacked in `tools/ffdec` (not installed).
+
+## Auto equip (build 0.4 to 0.8)
+
+Four buttons in the list header (`xsAct0` to `xsAct3`) and keys F6 to F9 equip the best gear for a
+goal into the outfit that is on: protection, charisma, stealth, balanced. F10 or "Set all 3" in the
+bottom bar fills all three outfits, each with the goal picked beside its shield.
+
+- **How an item gets equipped.** The screen focuses the row (`g_Data.FocusByKey(id)`), then one
+  timer tick later raises the game's own double-click event
+  (`ExternalInterface.call("onDoubleClicked", id, clientId)`). Raising the event without focusing
+  first does nothing. It is a toggle, so every step re-reads the row's `OutfitPresence` bit for the
+  current outfit before acting, waits up to 1.5 s for it to change, and tries an item twice at most.
+- **Which slot an item takes** comes from the table (`tools/scripts/gen_stats.py`, see its header).
+  Under-layers go on first: a helmet needs a padded coif, mail, plate and sleeves need a gambeson,
+  leg armour needs padded hose, spurs need boots, a cap needs the padded coif slot empty.
+- **Protection and balanced** add up scores, so every slot gets its best piece.
+  **Charisma and stealth** score the whole outfit by what shows on each body part (see "How the
+  game adds up an outfit"). Stealth never wears helmet, mail, plate, sleeves, leg armour or spurs.
+- **Weapons** (protection and balanced, not in "Set all 3"): best one-hander plus best shield, or a
+  longsword if its best damage type beats the one-hander by 20%. The game answers a weapon
+  double-click with its own slot chooser; the job waits up to 20 s for the player to press E.
+- **Skips:** gear under 10% condition, and gear whose `StrReq`/`AgiReq` is above the player's.
+  Strength and agility come from the script (`player.soul:GetStatLevel("strength")`; `"str"`
+  returns nil in this game).
+- **The script** (`src/lua/inventory_columns.lua`) is shipped as `Scripts/mods/<modid>.lua`, the
+  mod's init script. It answers the screen's `OnXsEvent` ("player", "outfitnext"), registers
+  console commands `xs_equip_*` and binds F6 to F10 to them with `System.ExecuteCommand("bind ...")`.
+- **Switching outfit from code:** no script call exists. The character panel (`ApseCharacter.gfx`)
+  gets one added function, `fc_xsOutfitNext`, that raises its own `onOutfitClicked(OUTFIT_NEXT)`;
+  the list asks the script, the script calls that function. The list learns the result from the
+  game's `fc_updateOutfitFlag`.
+- **Hover text** (build 0.7) comes from the mod's own text file,
+  `src/localization/text__inventory_columns.xml`, shipped as `Localization/English_xml.pak` in the
+  mod folder (not inside the data pak). Keys start with `ui_xs_tip_`. The game uses the English
+  pak for players on other languages. The file name must end in `_<modid>.xml`.
+- The custom event and functions are declared in shipped copies of
+  `Libs/UI/UIElements/ApseInventoryList.xml` and `ApseCharacter.xml` (vanilla plus the added lines).
+
+## How the game adds up an outfit (measured in game 2026-12-06, build 0.8)
+
+A tester on Steam (level 17 character) reported that auto equip lowered his charisma. The cause: builds 0.4 to
+0.7 treated charisma and stealth as an average over the pieces worn. The game does not. Measured
+by taking a test character's clothes off and on one at a time and reading the player panel (about 25
+readings; all fit to within rounding):
+
+- The body is 35 **subparts** that count (`body_subpart.xml`, body parts 1 to 6, importance 1 or
+  2; the importances add up to **42**). `armor_archetype2body_subpart.xml` says which subparts each
+  clothing archetype covers and on which `body_layer`; `body_layer.xml` gives each layer a
+  `layer_order` (underwear 1, cloth inner 2, chainmail inner 3, plate inner 4, cloth outer 5,
+  chainmail outer 6, plate outer 7, decoration inner 8, decoration outer 9). On each subpart only
+  the piece with the **highest layer order shows**. The `is_exclusive` flag made no difference.
+- **Charisma** = sum over subparts of importance x charisma of the piece that shows there, / 42.
+  Bare skin counts **0**. Seen: tunic (6) alone 3; ordinary coat (2) alone 2; coat over tunic
+  still 2 (the tunic is fully hidden); ring alone 1; naked 0.
+- **Conspicuousness** and **visibility** use the same sum, but bare skin counts **80** and **60**
+  (panel numbers). Naked: 80 and 60. Tunic alone: 34 and 77. Coat alone: 42 and 80.
+- **Noise** = sum over **every piece worn**, hidden or not, of its noise x the importance it
+  covers, / 42. Gambeson alone (noise 31, covers 20): 15.
+- The numbers that go in are the ones the columns show (after quality, dirt and wear).
+- Weapons and the belt change none of the four.
+- A hood covers chest, back and shoulders on the outermost layer. That is why a plain hood lowered
+  charisma on 2026-12-05, which was misread then as proof of a plain average.
+
+In the mod: `gen_stats.py` writes each armour row's archetype plus two tables (`XS_ARCH`,
+`XS_IMP`); `InventoryItem.XsCover` and `XsImp` read them. In the list script `XsLook(want, goal)`
+scores a whole outfit this way, and `XsPlanLook` climbs to the best one: it tries each candidate
+(the six best per slot) and "nothing" in each slot, keeps a change only if the whole outfit scores
+better, and runs from two starts (empty, and padded layers on) so armour that needs an under-layer
+gets a fair try. The plan is worked out once per job (`XsJobPlan`) because it costs a moment.
+Protection and balanced still add up per-piece scores (`XsPlan`). Balanced's charisma part is
+therefore still the old rough rule.
+
+Not known: what the game does when two pieces sit on the same layer over one subpart (two rings),
+and how the panel rounds charisma (several readings look rounded up, two do not).
+
+## How it works
+
+- The game hands each list row only a name key, an icon id, one main stat, condition, quality,
+  weight and price. The extra numbers come from a table generated from the game's own
+  `Libs/Tables/item/item*.xml` (`tools/scripts/gen_stats.py` -> `src/generated/XsData.snippet`).
+  Rows are found by `lower(name key) ~ lower(icon id)`; weight breaks ties. 29 of 3,174 keys
+  still cannot be told apart (see `src/generated/stats_report.txt`).
+- Two screen files are edited. `ApseInventoryList.gfx` (player inventory and traders, 2048 wide)
+  gets all seven columns. `ItemTransfer.gfx` (chests and looting, two lists of about 850 each)
+  gets one column whose header steps through the seven numbers and sorts by the one showing.
+- `src/shared/scripts/__Packages` holds the three classes both screens share (`InventoryItem`,
+  `InventoryData`, `ItemView`); `src/list` and `src/transfer` hold each screen's main script.
+  `build.py` splices the table into `InventoryItem.as`, imports the scripts into a copy of the
+  vanilla file with FFDec, and checks that every script it did not touch still decompiles to
+  the same code (a class's `var Name;` member list is ignored: the decompiler guesses it from
+  other scripts, so it can gain or lose a line without any code changing).
+- Header icons are the game's own textures, loaded at run time the way the game loads item icons
+  (`MovieClipLoader.loadClip("img://...")`): `Libs/UI/Textures/Icons/RPG/character_charisma_icon.dds`,
+  `..._conspicuousness_...`, `..._visibility_...`, `..._noise_...` (64x64 each), and for stab, slash
+  and blunt the three 64x64 cells of `Libs/UI/Textures/Apse/attack_mode.dds`, shown through a mask.
+  `tools/scripts/dds_preview.py` turns such textures into PNGs to look at (needs Pillow).
+- New sort ids are 16 to 29 (two per column, descending first). In the wide list the header
+  buttons are `sort8` to `sort14`; in the narrow one it is one clip, `xsHead`.
+
+## Display rules (fitted in game, version 1.5.6)
+
+Read off the item panel for 15 armour pieces and 2 weapons on 2026-12-05
+(`tools/scripts/fit_rules.py` holds the samples). 64 of 66 numbers match; two charisma values
+are off by one.
+
+- Quality factor on defence and damage: tier I 0.59, II 0.725, III 0.86, IV 1.0 (IV and
+  "no tier" are assumed, not seen). Tier icons: orange is I, grey II, gold III.
+- Condition: factor `1 - 0.2 * max(0, 0.9 - condition)` on defence and damage.
+- Charisma: table value x (0.45, 0.58, 0.71 for tiers I to III; 0.84 assumed for IV and no tier)
+  x `(1 - 0.8 * dirt - 0.06 * blood)` x `(1 - 0.08 * max(0, 0.9 - condition))`.
+- Conspicuousness and visibility: `(table + 1) * 50`. Noise: `table * 100`. None of the three
+  changes with condition or dirt.
+- Rounding is to nearest. The columns show the current value, the first number of the panel's
+  "current/max" pair.
+- Weapons show no charisma in the panel, so none is shown. A weapon whose main stat is empty
+  (dagger, torch) shows no damage. Bows show nothing (their number is Power, the main stat).
+  Horse tack shows only the three defence numbers.
+
+## Wide list spacing (build 0.9)
+
+The wide list is 2048 units; a row's usable part runs from about 228 (name) to 1850. One digit is
+about 18 units wide, so "117" is 54 and "1227.9" is about 119. The outfit shield with all three
+marks is about 82 wide. Positions are centres, set in `ItemView.as` (`XS_X`, `XS_NAME_WIDTH`,
+`XS_EQUIP_X` and so on); the header buttons follow the same numbers. Build 0.9 moved them
+(seven columns 746 to 1226, 80 apart; name 395; equip 1312; amount 1402; stat 1488; condition
+1578; weight 1670; price 1790) because on a high-level character (a tester's, level 17) three and
+four digit numbers touched the outfit shield, the quality mark after the name, and each other.
+The spacing was checked on a low-level character, whose numbers are small; it is worked out for three
+digits per column but has not been seen with them.
+
+## Traps
+
+- Only import scripts that round-trip cleanly. `InvEnum.as` and `TextExtension.as` decompile to
+  different control flow after a no-change import, so nothing is added to them.
+- `importScript` replaces existing scripts; it cannot add a new class. New code lives in classes
+  that already exist.
+- After a game update: re-extract `vanilla/` from the new game files, re-run `gen_stats.py`,
+  re-apply the edits in `src/` to the new decompiled scripts, rebuild. A stale screen file breaks
+  whatever the update added to that screen.
+- A mod's files load only at game start, so every build needs a game restart to test.
+- **Never ship the script in `Scripts/Startup`.** Registering a UI element listener that early
+  crashes the game at launch (seen 2026-12-05; the log stops where the startup scripts load).
+- The game's log is `Content\%user%\logbackups\kcd Build(0) <date>.log` under the install folder
+  (`C:\XboxGames\Kingdom Come- Deliverance II`), written when the next run starts. The script's
+  lines start with `[InventoryColumns]`.
+- Flash key events never reach the list, even with `keyevents="1"` on the element. Keys go through
+  the script's `bind` instead. Unbound text passed to the tooltip event shows with an `@` before
+  each word, so tooltips must be localisation keys.
+- FFDec compiles `x = undefined;` on a local as a bare `x;` (the assignment is lost), and
+  `!(a >= b)` behaves as `a < b`, which is false when `a` is undefined. Use sentinels and helpers.
+- The build's "untouched scripts" check ignores `var Name;` member lines; see `same_code`.
+- Tested in game on 2026-12-05 (build 0.3): the player inventory, all tabs, sorting both ways, icon headers and tooltips.
+  Not yet seen in game: the trader screens and the chest and loot screen.
+- Belts and pouches (`QuickSlotContainer` rows) are not in the stats table, so their row is blank.

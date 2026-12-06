@@ -1,0 +1,147 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: shared/scripts/__Packages/ItemView.as
+vanilla: as/ApseInventoryList/scripts/__Packages/ItemView.as
+vanilla-sha256: f4bf2bbe09c1d3b13257590d604ca9e234b1675156c7100de2fa8669c70d21ee
+vanilla-bytes: 11792
+vanilla-lines: 335
+result-sha256: 48503236e7c8f74def0de6270e405f8a2ecc287bbb9b232381d4318acb1883c5
+result-bytes: 14807
+result-lines: 459
+result-bom: no
+result-eol: lf
+---
+@ -22,0 +22,116
++   static var XS_COUNT = 7;
++   static var XS_X = [746,826,906,986,1066,1146,1226];
++   static var XS_NAME_WIDTH = 395;
++   static var XS_EQUIP_X = 1312;
++   static var XS_AMOUNT_X = 1402;
++   static var XS_STAT_X = 1488;
++   static var XS_HEALTH_X = 1578;
++   static var XS_WEIGHT_X = 1670;
++   static var XS_PRICE_X = 1790;
++   static var XS_T_X = 392;
++   static var XS_T_NAME = 215;
++   function XsNarrow()
++   {
++      return _root.g_Mode >= InvEnum.MODE_STORE;
++   }
++   function XsColor(mc)
++   {
++      if(mc.IsFocused)
++      {
++         return ColorScheme.Get(ColorScheme.T_FOCUS);
++      }
++      return ColorScheme.Get(!this.XsNarrow() ? ColorScheme.T_LIGHT : ColorScheme.T_DARK);
++   }
++   function XsRowNarrow(mc, dataO)
++   {
++      var f = mc.xs0;
++      if(f == undefined)
++      {
++         mc.stat.duplicateMovieClip("xs0",2000);
++         f = mc.xs0;
++      }
++      f._x = ItemView.XS_T_X;
++      f._y = mc.stat._y;
++      f._visible = true;
++      f.gotoAndStop(!mc.IsFocused ? 2 : 1);
++      var v = dataO["X" + _root.g_XsShown];
++      TextExtension.setText(v == undefined || v <= -99990 ? "" : String(v),f.tField,this.XsColor(mc));
++   }
++   function XsHide(mc)
++   {
++      var i = 0;
++      while(i < ItemView.XS_COUNT)
++      {
++         if(mc["xs" + i] != undefined)
++         {
++            mc["xs" + i]._visible = false;
++         }
++         i = i + 1;
++      }
++   }
++   function XsRow(mc, dataO)
++   {
++      if(!InventoryData.XsEnabled())
++      {
++         this.XsHide(mc);
++         return undefined;
++      }
++      if(this.XsNarrow())
++      {
++         this.XsRowNarrow(mc,dataO);
++         return undefined;
++      }
++      _root.XsNoteFormat(mc.stat.tField);
++      _root.XsInitOutfits();
++      mc.outfitPresence._x = ItemView.XS_EQUIP_X;
++      mc.amount._x = ItemView.XS_AMOUNT_X;
++      mc.stat._x = ItemView.XS_STAT_X;
++      mc.health._x = ItemView.XS_HEALTH_X;
++      mc.weight._x = ItemView.XS_WEIGHT_X;
++      mc.price._x = ItemView.XS_PRICE_X;
++      var color = this.XsColor(mc);
++      var i = 0;
++      var f;
++      var v;
++      while(i < ItemView.XS_COUNT)
++      {
++         f = mc["xs" + i];
++         if(f == undefined)
++         {
++            mc.stat.duplicateMovieClip("xs" + i,2000 + i);
++            f = mc["xs" + i];
++         }
++         f._x = ItemView.XS_X[i];
++         f._y = mc.stat._y;
++         f._visible = true;
++         v = dataO["X" + i];
++         TextExtension.setText(v == undefined || v <= -99990 ? "" : String(v),f.tField,color);
++         i = i + 1;
++      }
++   }
++   function XsRecolor(mc)
++   {
++      if(!InventoryData.XsEnabled())
++      {
++         return undefined;
++      }
++      var color = this.XsColor(mc);
++      var narrow = this.XsNarrow();
++      var i = 0;
++      var f;
++      var t;
++      while(i < ItemView.XS_COUNT)
++      {
++         f = mc["xs" + i];
++         if(f != undefined)
++         {
++            t = f.tField.text;
++            if(narrow)
++            {
++               f.gotoAndStop(!mc.IsFocused ? 2 : 1);
++            }
++            TextExtension.setText(t,f.tField,color);
++         }
++         i = i + 1;
++      }
++   }
+@ -44,0 +160,1
++         this.XsHide(mc);
+@ -72,1 +189,1
+-         _loc5_ = 700;
++         _loc5_ = !InventoryData.XsEnabled() ? 700 : ItemView.XS_NAME_WIDTH;
+@ -95,0 +212,4
++         }
++         if(this.XsNarrow() && InventoryData.XsEnabled() && _loc5_ > ItemView.XS_T_NAME)
++         {
++            _loc5_ = ItemView.XS_T_NAME;
+@ -134,0 +255,1
++         this.XsRow(mc,dataO);
+@ -326,0 +448,1
++         this.XsRecolor(mc);
+@ -333,0 +456,1
++         this.XsRecolor(mc);

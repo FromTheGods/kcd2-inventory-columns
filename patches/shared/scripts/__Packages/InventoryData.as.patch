@@ -1,0 +1,56 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: shared/scripts/__Packages/InventoryData.as
+vanilla: as/ApseInventoryList/scripts/__Packages/InventoryData.as
+vanilla-sha256: b2e4ea76d1a71bb81acfc0ecbe7fb510d1b5e3e720db78379f75a9168d783358
+vanilla-bytes: 18437
+vanilla-lines: 552
+result-sha256: 3da9bd73562a51749077e81e6076c1c2785c1f10596e17f19ad98fb2eb1ae9f2
+result-bytes: 19702
+result-lines: 584
+result-bom: no
+result-eol: crlf
+---
+@ -9,0 +9,6
++   static var XS_SORT_FIRST = 16;
++   static var XS_SORT_LAST = 29;
++   static function XsEnabled()
++   {
++      return _root.g_Mode <= InvEnum.MODE_LOOT;
++   }
+@ -129,0 +135,14
++      }
++      var xsIndex;
++      if(this.m_CurrentSort >= InventoryData.XS_SORT_FIRST && this.m_CurrentSort <= InventoryData.XS_SORT_LAST)
++      {
++         xsIndex = this.m_CurrentSort - InventoryData.XS_SORT_FIRST;
++         _loc3_.push("X" + Math.floor(xsIndex / 2));
++         if(xsIndex % 2 == 0)
++         {
++            _loc4_.push(Array.NUMERIC | Array.DESCENDING);
++         }
++         else
++         {
++            _loc4_.push(Array.NUMERIC);
++         }
+@ -332,1 +352,5
+-      if(sortParam < InvEnum.SORT_NAME_ASC || sortParam > InvEnum.SORT_COST_ASC)
++      if(sortParam > InvEnum.SORT_COST_ASC && !InventoryData.XsEnabled())
++      {
++         sortParam = InvEnum.SORT_NAME_ASC;
++      }
++      if(sortParam < InvEnum.SORT_NAME_ASC || sortParam > InventoryData.XS_SORT_LAST)
+@ -363,0 +387,4
++         this.m_CurrentSort = !InventoryData.XsEnabled() ? InvEnum.SORT_PRICE_ASC : InventoryData.XS_SORT_LAST;
++      }
++      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC && this.m_CurrentSort < InventoryData.XS_SORT_FIRST)
++      {
+@ -379,1 +407,1
+-      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC)
++      else if(this.m_CurrentSort > InventoryData.XS_SORT_LAST)
+@ -382,0 +410,4
++      }
++      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC && this.m_CurrentSort < InventoryData.XS_SORT_FIRST)
++      {
++         this.m_CurrentSort = !InventoryData.XsEnabled() ? InvEnum.SORT_NAME_ASC : InventoryData.XS_SORT_FIRST;

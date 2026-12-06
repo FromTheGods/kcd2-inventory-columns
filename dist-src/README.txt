@@ -1,0 +1,79 @@
+INVENTORY COLUMNS  (version 0.10.0)
+A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
+By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.10.0
+  - The mod now tells the game which version it is built for (1.5.6). After a game
+    update the game switches the mod off by itself, instead of the mod putting old
+    screens over new ones. Get the new version of the mod when that happens.
+
+NEW IN 0.9
+  - The list columns are spaced out again, so big numbers no longer touch the outfit
+    shield, the quality mark or each other.
+
+NEW IN 0.8
+  - Best charisma and best stealth now work the way the game does: by what shows on
+    each part of your body. A fine shirt under a plain coat counts for nothing, so the
+    goal now takes off a plain outer piece that hides a better one, and keeps good armour
+    on instead of stripping it. In 0.7 the charisma goal could lower your charisma.
+  - The outfit shields in the bottom bar no longer sit on top of a long weight number.
+  - To update: delete the old inventory_columns folder, then put this one in its place.
+
+WHAT IT DOES
+  1. Seven new columns in the inventory list, each with the game's own icon:
+     charisma, conspicuousness, visibility, noise, stab, slash, blunt.
+     Click a column's icon to sort by it. Click again to flip the order.
+     The numbers are what the item is worth right now (wear, dirt and quality counted).
+     On clothing, stab/slash/blunt are armour. On weapons they are damage.
+  2. Auto equip. Four buttons at the top left of the list (or the keys below):
+       F6  best protection
+       F7  best charisma
+       F8  best stealth (quietest, least visible; takes off mail and plate)
+       F9  balanced
+     It changes the outfit you have on. It skips gear under 10% condition and gear
+     you lack the strength or agility for. For protection and balanced it also picks
+     your best weapon; the game then asks which weapon slot to use - press E.
+  3. All three outfits at once. In the bar under the list there are three small
+     shields (outfit 1, 2, 3), each with a goal icon beside it. Click one to change
+     that outfit's goal. Then click "Set all 3" (or press F10). It fills each outfit
+     and goes back to the one you were wearing. This does not touch weapons.
+     Your goal picks reset when you close the game (1 protection, 2 charisma, 3 stealth).
+  4. Chests and looting: one new column. Click its icon to step to the next number.
+
+  The keys only work while the inventory is open.
+
+INSTALL
+  Unzip. You get a folder named  inventory_columns  . Put that folder here:
+
+  Steam, Epic, GOG:
+      <the game's folder>\Mods\inventory_columns
+      (make the Mods folder if there is none; on Steam: right-click the game,
+       Manage, Browse local files)
+
+  PC Game Pass / Xbox app:
+      Documents\kingdomcome_mods\inventory_columns
+      (make the kingdomcome_mods folder if there is none. Do NOT use the game's folder.)
+
+  Then start the game. That is all.
+
+  Do NOT make a mod_order.txt file for this. With no such file the game loads
+  every mod in the folder. A mod_order.txt can switch every mod off, Steam
+  Workshop mods too. If the mod does not show up and you have a mod_order.txt
+  in the Mods folder, delete it and restart the game.
+
+REMOVE
+  Delete the inventory_columns folder and restart the game. Saves are not touched.
+
+GOOD TO KNOW
+  - Built for game version 1.5.6. After a game update the game switches the mod off
+    until a new version of the mod is out. If the inventory ever looks wrong anyway,
+    remove the mod.
+  - It replaces the game's inventory list, the chest/loot screen and the character
+    panel files. It will clash with other mods that change those screens
+    (inventory overhauls, inventory sorters that edit the screen, price-per-weight columns).
+    Mods that only rename items are fine.
+  - Tested on PC Game Pass with mouse and keyboard. Not tested on Steam, Epic or GOG,
+    or with a controller.
+  - A few numbers can be off by one compared with the item panel.
+  - Belts and pouches show no numbers. The top quality tier uses an estimate.
+  - Trader screens and the chest/loot column are built but had little testing.

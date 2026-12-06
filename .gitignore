@@ -1,0 +1,22 @@
+# The game's own files (extracted and decompiled). Never publish.
+/vanilla/
+
+# src/ holds the game's scripts and XML with our edits in them. Only the two folders that are
+# ours alone are published; the rest is rebuilt from patches/ with tools/scripts/apply_patches.py.
+/src/*
+!/src/lua/
+!/src/localization/
+# made from the game's data tables by tools/scripts/gen_stats.py (already covered by /src/* above;
+# named here so it stays out even if that rule is changed)
+/src/generated/
+
+# Build output
+/build/
+/dist/
+
+# FFDec, a third-party tool, unpacked here (download it yourself)
+/tools/ffdec/
+# not in the original list: the downloaded FFDec zip (23 MB), same reason
+/tools/ffdec-download/
+
+__pycache__/
