@@ -1,0 +1,77 @@
+name: guard
+
+# The rules a pull request cannot argue with: no game files, no personal data, and (from a fork)
+# sound patches and no changes to the checks themselves.
+#
+# WHY THIS IS A SEPARATE WORKFLOW
+# check.yml runs on "pull_request", which means GitHub runs the PULL REQUEST'S copy of that
+# workflow and of every script it calls. A pull request could simply edit them to say "all good".
+# This workflow runs on "pull_request_target": GitHub takes it, and the checker it runs, from the
+# TARGET branch. Nothing a pull request contains can change what happens here.
+#
+# THE ONE RULE FOR EDITING THIS FILE
+# "pull_request_target" is dangerous when it RUNS code from the pull request, because the job
+# belongs to this repository, not to the fork. So here the pull request is only ever DATA:
+#   - it is checked out into the folder "pr" and nothing in "pr" is ever executed, imported,
+#     installed or built. No "pip install", no "npm", no script from "pr", no action from "pr".
+#   - the checker that reads it, and the patch tools the checker loads, are the target branch's
+#     copies at the top of the workspace.
+#   - the job can only read (permissions below), holds no secrets, and keeps no credentials.
+# Do not add a step that breaks any of those.
+#
+# This only protects main if "guard" is a required status check on main (repository settings).
+
+on:
+  pull_request_target:
+    # "edited" too: changing a pull request's target branch must not carry an old result along
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the target branch (trusted; this is where the checker comes from)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the pull request as it would be after merging (data only, never run)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          path: pr
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: The merge preview must be of this very push
+        # GitHub builds the preview a moment after a push and leaves the old one in place when
+        # there is a merge conflict. Judging an old preview would mean judging an older push.
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$(git -C pr rev-parse HEAD^2)" != "$HEAD_SHA" ]; then
+            echo "GitHub's merge preview is not of the latest push (still being built, or a merge conflict)."
+            echo "Fix any conflict with the target branch, then run this check again."
+            exit 1
+          fi
+      - name: No game files, no personal data (judged by the target branch's checker)
+        run: python -I tools/scripts/check_repo.py --root pr --only files,privacy
+      - name: From a fork - patches judged by the target branch's patch tools
+        # A fork controls its own copy of the patch tools, so its own "check" run cannot be the
+        # judge of how much game text its patches carry. A maintainer's branch may change the tools.
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: python -I tools/scripts/check_repo.py --root pr --only patches
+      - name: From a fork - the checks themselves may not change
+        # compared with the target branch as it is inside the merge preview (its first parent)
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: python -I tools/scripts/check_repo.py --root pr --unchanged-since HEAD^1 .github tools/scripts/check_repo.py

@@ -1,0 +1,79 @@
+name: check
+
+# Runs on every pull request and on every push to main.
+#
+# The mod itself cannot be built here: the build needs the game's files, which are not in this
+# repository. These jobs check what can be checked without them. A change to patches/ still has to
+# be built and tried in the game by a maintainer before it is merged.
+#
+# This workflow runs the pull request's own copy of the checks and tests, so a pull request can
+# change what it does. That is why it has read-only permissions, uses no secrets, and is not the
+# only judge: guard.yml runs the target branch's copy of the rules that must hold regardless.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Repository checks (files, patches, versions, text, privacy)
+        run: python -I tools/scripts/check_repo.py
+      - name: Tests
+        run: python -I -m unittest discover -s tests -v
+
+  windows:
+    # The tools are used on Windows, where git may hand out files with CRLF line endings.
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Repository checks
+        run: python -I tools/scripts/check_repo.py
+      - name: Tests
+        run: python -I -m unittest discover -s tests -v
+
+  lua:
+    # Its own job, because it has to install Lua first and a package mirror can have a bad minute.
+    name: lua
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lua 5.1
+        run: |
+          for attempt in 1 2 3; do
+            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends lua5.1; then
+              exit 0
+            fi
+            echo "attempt $attempt failed; waiting"
+            sleep 20
+          done
+          exit 1
+      - name: Lua syntax of the mod's script
+        run: luac5.1 -p src/lua/*.lua
