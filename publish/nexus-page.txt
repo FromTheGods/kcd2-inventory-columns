@@ -25,7 +25,7 @@ Quality of Life, Gameplay, Utilities for Players
 
 
 ===== MOD VERSION =====
-0.10.0
+0.11.0
 
 
 ===== AUTHOR =====
@@ -47,6 +47,7 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*][b]F8[/b] best stealth (quiet, dark, covered; no helmet, mail or plate)
 [*][b]F9[/b] balanced
 [*][b]F10[/b] fills all three outfits at once, each with the goal shown beside its shield in the bottom bar
+[*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
 [/list]
@@ -85,7 +86,7 @@ To remove the mod, delete the folder. Saves are not touched.
 [*]Trader screens and the chest/loot column have had little testing.
 [*]Belts and pouches show no numbers.
 [*]A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
-[*]Balanced (F9) uses a rougher rule for its charisma part.
+[*]Best protection (F6) and balanced (F9) are not checked against the game's totals the way charisma and stealth are. Balanced uses a rougher rule for its charisma part.
 [*]Your outfit goal picks reset when you close the game.
 [/list]
 
@@ -97,7 +98,7 @@ To remove the mod, delete the folder. Saves are not touched.
 [/list]
 
 [size=4][b]Found a problem?[/b][/size]
-Post it here with your game version, your store (Steam, Game Pass, Epic, GOG) and a screenshot. If the mod does not show up at all, check for a mod_order.txt first.
+Post it here with your game version, your store (Steam, Game Pass, Epic, GOG) and a screenshot. For auto equip problems, attach kcd.log from the game folder: the mod writes what it planned there. If the mod does not show up at all, check for a mod_order.txt first.
 
 
 ===== GENERATIVE AI USAGE =====
@@ -107,13 +108,19 @@ The mod's code (ActionScript, Lua and the build tools) and this page's text were
 
 
 ===== FILE =====
-Main file: InventoryColumns-0.10.0.zip, shown as "Inventory Columns and Auto Equip", version 0.10.0
+Main file: InventoryColumns-0.11.0.zip, shown as "Inventory Columns and Auto Equip", version 0.11.0
 File description:
 For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
 "Allow mod manager download": off until the zip has been tried with Vortex.
 
 
-===== CHANGELOG (for the next file update; the first upload has none) =====
+===== CHANGELOG =====
+0.11.0
+- The list is tidier: every column has its own dividing line, the columns are evenly spaced, and the outfit shields sit in the middle of their column.
+- Best charisma and best stealth now check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma nothing is changed. Before, a high-level character could lose charisma by pressing F7.
+- Auto equip knows that leg armour with built-in feet takes the place of shoes and boots and carries spurs, and plans around pieces the game takes off.
+- Each run writes a few lines starting with [InventoryColumns] to kcd.log, for bug reports.
+
 0.10.0
 - First public version.
 - The mod now tells the game which version it is built for (1.5.6), so a game update switches it off instead of breaking the inventory.

@@ -1,6 +1,21 @@
-INVENTORY COLUMNS  (version 0.10.0)
+INVENTORY COLUMNS  (version 0.11.0)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.11.0
+  - The list is tidier. Every column now has its own dividing line, the columns are
+    evenly spaced, and the outfit shields sit in the middle of their own column.
+    Before, the game's six old lines cut through the new columns.
+  - Best charisma and best stealth now check the game's own numbers before and after.
+    If the new outfit is not better, your old one is put back and the mod says so.
+    If charisma is already 30, the most the game allows, nothing is changed.
+    Before, a high-level character could lose charisma by pressing F7.
+  - Auto equip now knows that leg armour with built-in feet takes the place of shoes
+    and boots, and carries spurs. When the game takes a piece off to make room for
+    another, the mod notices and plans around it instead of leaving you half dressed.
+  - Each run writes a few lines starting with [InventoryColumns] to kcd.log (what it
+    planned, what the game refused, the totals before and after). Send that file with
+    a bug report.
 
 NEW IN 0.10.0
   - The mod now tells the game which version it is built for (1.5.6). After a game

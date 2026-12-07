@@ -6,13 +6,13 @@ vanilla: uielements/ApseInventoryList.xml
 vanilla-sha256: a280c77a28d8ccb05c22762b84683f06d1d6127dc73259e763550062f9117877
 vanilla-bytes: 8453
 vanilla-lines: 209
-result-sha256: ecd809cbb0e9198aaeb84b0ae9309f1247a0ff86d9a003d909d995076f3a24e3
-result-bytes: 8726
-result-lines: 220
+result-sha256: c9026b39103e53bf3c5b39e92b875edc7afbf99655b6de733617bc6fe6ad9e67
+result-bytes: 9065
+result-lines: 227
 result-bom: no
 result-eol: lf
 ---
-@ -13,0 +13,7
+@ -13,0 +13,14
 +      <function name="XsEquip" funcname="fc_xsEquip">
 +        <param name="Goal" desc="" type="int"/>
 +      </function>
@@ -20,7 +20,14 @@ result-eol: lf
 +        <param name="Strength" desc="" type="int"/>
 +        <param name="Agility" desc="" type="int"/>
 +      </function>
-@ -124,0 +131,4
++      <function name="XsSetStats" funcname="fc_xsSetStats">
++        <param name="Tag" desc="" type="int"/>
++        <param name="Charisma" desc="" type="int"/>
++        <param name="Conspicuousness" desc="" type="int"/>
++        <param name="Visibility" desc="" type="int"/>
++        <param name="Noise" desc="" type="int"/>
++      </function>
+@ -124,0 +138,4
 +      <event name="OnXsEvent" fscommand="onXsEvent" desc="">
 +        <param name="Name" desc="" type="string"/>
 +        <param name="ClientId" desc="" type="int"/>
