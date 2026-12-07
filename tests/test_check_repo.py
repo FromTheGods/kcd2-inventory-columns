@@ -103,6 +103,12 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + b"IEND\xaeB`\x82"
 XML_REL = "src/localization/text__" + cr.MOD_ID + ".xml"
 LUA_REL = "src/lua/" + cr.MOD_ID + ".lua"
 ZIP = b"PK\x03\x04" + b"\0" * 20
+# our own ActionScript, as it sits under src/ours/: frame code, and members of a game class
+OURS_FRAME = ("// what this file is for\nfunction XsThing(a, b)\n{\n   Init();\n   return a;\n}\n"
+              "var g_XsTable = {s1:[2]};\nfunction fc_xsCalled()\n{\n}\n")
+OURS_MEMBERS = ("   // what these members are for\n   var X0;\n   static var XS_COUNT = 7;\n/*XS_DATA*/\n"
+                "   static function XsBuild()\n   {\n      var m = {};\n   }\n   function XsRow(mc)\n   {\n   }\n")
+MARKER = b"/*XS_OURS:list/planner.as*/"
 
 
 class Files(TempRepo):
@@ -115,6 +121,10 @@ class Files(TempRepo):
         self.put("docs/shot.jpg", JPG)
         self.put("docs/shot.png", PNG)
         self.put("docs/anim.gif", b"GIF89a" + b"\0" * 8 + b";")
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.put("src/ours/shared/ItemView.members.as", OURS_MEMBERS)
+        self.put("tests/planner/harness.mjs")
+        self.put("tests/planner/fixtures/small.txt")
         self.assertEqual(self.problems(cr.check_files), [])
 
     def refused(self, *paths, data=b"x\n"):
@@ -137,6 +147,56 @@ class Files(TempRepo):
         self.refused("docs/as/ApseInventoryList/scripts/frame_1/DoAction.as", "docs/vanilla/uielements/ApseCharacter.xml",
                      "src/lua/DoAction.as", "src/localization/ApseCharacter.xml", "patches/list/DoAction.as",
                      "tools/scripts/tables.xml")
+
+    def test_other_file_types_beside_our_scripts_and_tests_are_refused(self):
+        self.refused("src/ours/list/planner.txt", "src/ours/notes.md", "src/ours/shared/Tables.xml",
+                     "tests/planner/data.json", "tests/planner/run.js", "tests/planner/tool.sh")
+
+    def ours_refused(self, rel, text, count=1):
+        self.put(rel, text)
+        problems = self.problems(cr.check_files)
+        self.assertEqual(len(problems), count, problems)
+        self.assertTrue(all(rel in p for p in problems), problems)
+
+    def test_a_game_function_among_ours_is_refused(self):
+        self.ours_refused("src/ours/list/planner.as", OURS_FRAME + "function UpdateSortButtons(oldSort, newSort)\n{\n}\n")
+
+    def test_a_loose_statement_among_ours_is_refused(self):
+        self.ours_refused("src/ours/list/planner.as", OURS_FRAME + "Init();\n")
+
+    def test_a_game_variable_among_ours_is_refused(self):
+        self.ours_refused("src/ours/list/planner.as", "var g_Data;\ng_Mode = 1;\n" + OURS_FRAME, count=2)
+
+    def test_a_game_member_among_ours_is_refused(self):
+        self.ours_refused("src/ours/shared/ItemView.members.as",
+                          OURS_MEMBERS + "   function ItemView(data)\n   {\n   }\n   var CRITICAL = 3;\n", count=2)
+
+    def test_frame_code_in_a_members_file_is_refused(self):
+        self.ours_refused("src/ours/shared/ItemView.members.as", OURS_MEMBERS + "function XsThing()\n{\n}\n", count=3)
+
+    def test_members_in_a_frame_code_file_are_refused(self):
+        self.ours_refused("src/ours/list/planner.as", OURS_FRAME + "static var XS_COUNT = 7;\n")
+
+    def test_a_marker_or_data_line_in_the_wrong_file_is_refused(self):
+        self.put("src/ours/list/planner.as", OURS_FRAME + "/*XS_OURS:list/job.as*/\n/*XS_DATA*/\n")
+        problems = self.problems(cr.check_files)
+        self.assertTrue(any("cannot splice another" in p for p in problems), problems)
+        self.assertTrue(any("XS_DATA" in p for p in problems), problems)
+
+    def test_a_whole_game_script_among_ours_gives_a_short_report(self):
+        self.put("src/ours/list/planner.as", "".join(f"function Game{i}()\n{{\n}}\n" for i in range(40)))
+        problems = self.problems(cr.check_files)
+        self.assertEqual(len(problems), cr.MAX_FOREIGN_SHOWN + 1, problems)
+
+    def test_the_real_files_of_ours_pass(self):
+        top = os.path.join(ROOT, "src", "ours")
+        found = 0
+        for d, _dirs, names in os.walk(top):
+            for n in names:
+                self.copy_real(os.path.relpath(os.path.join(d, n), ROOT).replace(os.sep, "/"))
+                found += 1
+        self.assertGreater(found, 0)
+        self.assertEqual(self.problems(cr.check_files), [])
 
     def test_game_and_archive_file_types_are_refused(self):
         self.refused("docs/ApseInventoryList.gfx", "docs/mod.pak", "docs/release.zip", "docs/tool.exe",
@@ -244,6 +304,40 @@ class Patches(TempRepo):
     def test_missing_patch_is_reported(self):
         self.forget(f"patches/{self.first}.patch")
         self.assertOneProblem(cr.check_patches, self.first)
+
+    def add_marker(self, target, marker=MARKER):
+        self.put(f"patches/{target}.patch", good_patch(target, edited=b"one\ntwo\n" + marker + b"\nthree\n"))
+
+    def test_a_marker_for_a_tracked_file_of_ours_passes(self):
+        self.add_marker(self.first)
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.assertEqual(self.problems(cr.check_patches), [])
+
+    def test_a_marker_for_a_file_that_is_not_tracked_is_reported(self):
+        self.add_marker(self.first)
+        self.put("src/ours/list/other.as", OURS_FRAME)
+        problems = self.problems(cr.check_patches)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(any("planner.as, which is not a tracked file" in p for p in problems), problems)
+        self.assertTrue(any("other.as: no patch adds a marker" in p for p in problems), problems)
+
+    def test_a_file_of_ours_that_exists_only_on_disk_does_not_count(self):
+        self.add_marker(self.first)
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.forget("src/ours/list/planner.as")
+        self.assertOneProblem(cr.check_patches, "not a tracked file")
+
+    def test_a_file_of_ours_asked_for_twice_is_reported(self):
+        self.add_marker(self.first)
+        self.add_marker(sorted(mp.MAPPING)[1])
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.assertOneProblem(cr.check_patches, "asked for 2 times")
+
+    def test_a_marker_that_points_outside_is_not_a_marker(self):
+        for bad in (b"/*XS_OURS:../lua/x.as*/", b"/*XS_OURS:list/planner.txt*/", b"/*XS_OURS:/list/planner.as*/",
+                    b"/*XS_OURS:list//planner.as*/", b"x = 1; /*XS_OURS:list/planner.as*/"):
+            self.add_marker(self.first, bad)
+            self.assertOneProblem(cr.check_patches, "looks like a marker line")
 
     def test_broken_patch_is_reported(self):
         self.replace_first(b"this is not a patch\n")

@@ -1,0 +1,98 @@
+# A made-up inventory for a mid-level character: 30 pieces of armour and clothing, 3 weapons.
+#
+# NOTHING here is taken from the game. The names, the seven numbers of each piece, the body
+# subparts, how much each counts and what each archetype covers are all invented for the tests.
+# Only the shape is the game's, as docs/NOTES.md describes it: a body of subparts with an
+# importance each, clothing archetypes that cover subparts on a layer, the higher layer showing.
+# What had to be kept as the game has it are the numbers the mod's own code names: the equipment
+# slots (below), the two foot subparts 53 and 59 (XsFeet in src/ours/list/planner.as) and the
+# weapon classes 1 (one-handed), 4 (two-handed) and 8 (shield).
+#
+# The format is the one the console command xs_dump writes; see ../fixture.mjs.
+#
+# The made-up body (33 in all):
+#   101 head 3, 102 neck 2, 110 and 111 shoulders 2 each, 120 chest 4, 121 back 3, 122 belly 2,
+#   130 and 131 upper arms, 132 and 133 forearms, 140 hands, 141 ring finger: 1 each,
+#   150 and 151 thighs 2 each, 152 and 153 shins 1 each, 53 and 59 feet 1 each, 160 heel 1.
+# The made-up layers: 10 hose, 12 footwear, 14 leg plate, 20 cloth and quilted, 22 small things,
+#   25 coif, 30 ring mail, 40 plate, 50 coats, 60 hoods and spurs.
+#
+# The cases it holds:
+#   L01  leg plates "with feet" (archetype 271 covers the foot subparts 53 and 59): they take the
+#        place of shoes and boots, and spurs (L09) go on top of them
+#   L02  leg plates without feet, which need the quilted hose (L03) and leave boots alone
+#   L30  hose with feet, in the plain hose slot (archetype 261)
+#   L06 to L08  shoes and two pairs of boots
+#   L10  a ring hood and L12 a long ring shirt: both cover the shoulders (110, 111) on layer 30
+#   W1 to W3  a one-handed blade, a shield, and a two-handed blade that is not 20% better
+#
+# Outfit 1 (worn bit 1) is on, a town outfit: fine hood, cap, tunic, long coat, brown hose,
+# shoes, thin gloves, ring. Outfit 2 (bit 2) is armour: quilted jack, ring shirt, breastplate,
+# quilted hose, riding boots, spurs, gauntlets, ring. Outfit 3 (bit 4) holds only the ring.
+#
+# Slots: 7 coat, 8 gloves, 18 ring, 22 collar, 23 hood, 30 shoes and boots, 32 padded coif,
+# 33 cap, 34 helmet, 35 tunic, 36 padded body, 37 mail, 38 body plate, 39 arm plate, 40 hose,
+# 41 padded hose, 42 leg armour, 43 spurs.
+dump begin outfit 0 str 17 agi 15 items 33
+dump imp 101:3,102:2,110:2,111:2,120:4,121:3,122:2,130:1,131:1,132:1,133:1,140:1,141:1,150:2,151:2,152:1,153:1,53:1,59:1,160:1
+dump arch 201 102,60,110,60,111,60
+dump arch 202 102,30,110,30,111,30
+dump arch 203 101,20
+dump arch 204 101,40
+dump arch 205 101,40,102,40
+dump arch 206 101,25,102,25
+dump arch 211 120,20,121,20,122,20,130,20,131,20,132,20,133,20
+dump arch 212 120,20,121,20,122,20,130,20,131,20,132,20,133,20
+dump arch 213 120,20,121,20,122,20,130,20,131,20,132,20,133,20,150,20,151,20
+dump arch 220 110,30,111,30,120,30,121,30,122,30
+dump arch 221 110,30,111,30,120,30,121,30,122,30,130,30,131,30,150,30,151,30
+dump arch 230 120,40,121,40
+dump arch 231 120,40,121,40,122,40
+dump arch 232 130,40,131,40,132,40,133,40
+dump arch 240 110,50,111,50,120,50,121,50,122,50,130,50,131,50,132,50,133,50,150,50,151,50
+dump arch 241 120,50,121,50,122,50
+dump arch 250 140,40
+dump arch 251 141,30
+dump arch 252 102,22
+dump arch 260 150,10,151,10,152,10,153,10
+dump arch 261 150,10,151,10,152,10,153,10,53,10,59,10
+dump arch 262 150,10,151,10,152,10,153,10
+dump arch 270 150,14,151,14,152,14,153,14
+dump arch 271 150,14,151,14,152,14,153,14,53,12,59,12
+dump arch 280 53,12,59,12
+dump arch 281 152,12,153,12,53,12,59,12
+dump arch 290 160,60
+dump item id=L01 kind=A slot=42 arch=271 x=14,55,62,88,120,95,40 q=3 health=0.96 str=0 agi=0 wclass=-1 stat=120 worn=0 name=Leg plates with feet
+dump item id=L02 kind=A slot=42 arch=270 x=8,52,60,80,105,80,30 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=105 worn=0 name=Leg plates
+dump item id=L03 kind=A slot=41 arch=262 x=9,35,70,30,25,34,28 q=2 health=0.95 str=0 agi=0 wclass=-1 stat=34 worn=2 name=Quilted hose
+dump item id=L04 kind=A slot=40 arch=260 x=11,20,35,12,2,2,3 q=2 health=0.97 str=0 agi=0 wclass=-1 stat=3 worn=1 name=Brown hose
+dump item id=L05 kind=A slot=40 arch=260 x=12,4,3,5,2,2,3 q=3 health=1 str=0 agi=0 wclass=-1 stat=3 worn=0 name=Soft dark hose
+dump item id=L06 kind=A slot=30 arch=280 x=3,60,85,20,1,2,1 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=2 worn=1 name=Buckle shoes
+dump item id=L07 kind=A slot=30 arch=281 x=17,38,72,36,3,5,3 q=3 health=0.98 str=0 agi=0 wclass=-1 stat=5 worn=2 name=Riding boots
+dump item id=L08 kind=A slot=30 arch=281 x=10,5,10,8,2,3,2 q=3 health=0.94 str=0 agi=0 wclass=-1 stat=3 worn=0 name=Soft boots
+dump item id=L09 kind=A slot=43 arch=290 x=15,95,88,90,2,0,0 q=3 health=1 str=0 agi=0 wclass=-1 stat=2 worn=2 name=Spurs
+dump item id=L10 kind=A slot=23 arch=202 x=9,48,58,92,22,60,48 q=2 health=0.91 str=0 agi=0 wclass=-1 stat=60 worn=0 name=Ring hood
+dump item id=L11 kind=A slot=23 arch=201 x=26,96,75,9,2,3,4 q=3 health=1 str=0 agi=0 wclass=-1 stat=4 worn=1 name=Fine hood
+dump item id=L12 kind=A slot=37 arch=221 x=7,64,58,95,30,55,44 q=2 health=0.93 str=0 agi=0 wclass=-1 stat=55 worn=0 name=Long ring shirt
+dump item id=L13 kind=A slot=37 arch=220 x=6,62,58,90,15,30,28 q=2 health=0.85 str=0 agi=0 wclass=-1 stat=30 worn=2 name=Ring shirt
+dump item id=L14 kind=A slot=36 arch=212 x=6,57,86,28,9,26,24 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=26 worn=2 name=Quilted jack
+dump item id=L15 kind=A slot=36 arch=213 x=8,45,88,32,11,30,29 q=3 health=0.97 str=0 agi=0 wclass=-1 stat=30 worn=0 name=Long quilted coat
+dump item id=L16 kind=A slot=35 arch=211 x=8,3,6,4,2,2,3 q=3 health=1 str=0 agi=0 wclass=-1 stat=3 worn=1 name=Dark tunic
+dump item id=L17 kind=A slot=7 arch=240 x=27,97,78,15,2,3,4 q=3 health=0.99 str=0 agi=0 wclass=-1 stat=4 worn=1 name=Fine long coat
+dump item id=L18 kind=A slot=7 arch=241 x=18,85,74,14,1,2,4 q=2 health=0.92 str=0 agi=0 wclass=-1 stat=4 worn=0 name=Sleeveless surcoat
+dump item id=L19 kind=A slot=38 arch=230 x=10,58,90,66,110,80,30 q=3 health=0.95 str=0 agi=0 wclass=-1 stat=110 worn=2 name=Breastplate
+dump item id=L20 kind=A slot=38 arch=231 x=4,70,88,47,55,40,14 q=2 health=0.8 str=0 agi=0 wclass=-1 stat=55 worn=0 name=Plated vest
+dump item id=L21 kind=A slot=39 arch=232 x=15,64,60,68,115,84,31 q=3 health=0.97 str=0 agi=0 wclass=-1 stat=115 worn=0 name=Arm plates
+dump item id=L22 kind=A slot=34 arch=204 x=6,52,58,44,84,60,21 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=84 worn=0 name=Pot helm
+dump item id=L23 kind=A slot=34 arch=205 x=11,49,59,64,125,90,33 q=3 health=0.96 str=0 agi=0 wclass=-1 stat=125 worn=0 name=Great helm
+dump item id=L24 kind=A slot=32 arch=206 x=8,38,14,9,26,35,28 q=2 health=0.94 str=0 agi=0 wclass=-1 stat=35 worn=0 name=Quilted coif
+dump item id=L25 kind=A slot=33 arch=203 x=20,88,78,6,2,2,4 q=3 health=1 str=0 agi=0 wclass=-1 stat=4 worn=1 name=Feathered cap
+dump item id=L26 kind=A slot=22 arch=252 x=10,48,58,90,16,31,30 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=31 worn=0 name=Ring collar
+dump item id=L27 kind=A slot=8 arch=250 x=3,24,7,16,2,5,6 q=2 health=0.85 str=0 agi=0 wclass=-1 stat=6 worn=1 name=Thin gloves
+dump item id=L28 kind=A slot=8 arch=250 x=11,50,88,82,118,85,31 q=3 health=0.95 str=0 agi=0 wclass=-1 stat=118 worn=2 name=Plate gauntlets
+dump item id=L29 kind=A slot=18 arch=251 x=14,96,88,0,0,0,0 q=0 health=1 str=0 agi=0 wclass=-1 stat=0 worn=7 name=Brass ring
+dump item id=L30 kind=A slot=40 arch=261 x=7,30,40,10,3,3,4 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=4 worn=0 name=Footed hose
+dump item id=W1 kind=W slot=0 arch= x=-99999,-99999,-99999,-99999,60,70,20 q=2 health=0.9 str=0 agi=0 wclass=1 stat=70 worn=0 name=Short blade
+dump item id=W2 kind=W slot=0 arch= x=-99999,-99999,-99999,-99999,-99999,-99999,-99999 q=2 health=0.9 str=0 agi=0 wclass=8 stat=45 worn=0 name=Round shield
+dump item id=W3 kind=W slot=0 arch= x=-99999,-99999,-99999,-99999,75,78,25 q=3 health=0.95 str=0 agi=0 wclass=4 stat=78 worn=0 name=Long blade
+dump end items 33

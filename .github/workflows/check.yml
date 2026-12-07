@@ -42,6 +42,12 @@ jobs:
         run: python -I tools/scripts/check_repo.py
       - name: Tests
         run: python -I -m unittest discover -s tests -v
+      # The mod's auto equip code (src/ours/) run against a fake game. Node comes with the runner;
+      # the tests use nothing but Node itself, so there is nothing to install.
+      - name: Auto equip tests (Node)
+        run: |
+          node --version
+          node tests/planner/run.mjs
 
   windows:
     # The tools are used on Windows, where git may hand out files with CRLF line endings.
@@ -59,6 +65,10 @@ jobs:
         run: python -I tools/scripts/check_repo.py
       - name: Tests
         run: python -I -m unittest discover -s tests -v
+      - name: Auto equip tests (Node)
+        run: |
+          node --version
+          node tests/planner/run.mjs
 
   lua:
     # Its own job, because it has to install Lua first and a package mirror can have a bad minute.

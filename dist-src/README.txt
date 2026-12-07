@@ -72,9 +72,9 @@ INSTALL
   Then start the game. That is all.
 
   Do NOT make a mod_order.txt file for this. With no such file the game loads
-  every mod in the folder. A mod_order.txt can switch every mod off, Steam
-  Workshop mods too. If the mod does not show up and you have a mod_order.txt
-  in the Mods folder, delete it and restart the game.
+  every mod in the folder. If you already have a mod_order.txt in the Mods folder,
+  the game loads only the mods listed in it (Steam Workshop mods too): add a line
+  that says  inventory_columns  , or delete the file, and restart the game.
 
 REMOVE
   Delete the inventory_columns folder and restart the game. Saves are not touched.
@@ -87,8 +87,12 @@ GOOD TO KNOW
     panel files. It will clash with other mods that change those screens
     (inventory overhauls, inventory sorters that edit the screen, price-per-weight columns).
     Mods that only rename items are fine.
-  - Tested on PC Game Pass with mouse and keyboard. Not tested on Steam, Epic or GOG,
-    or with a controller.
+  - Tested on PC Game Pass and Steam with mouse and keyboard. Not tested on Epic or
+    GOG, or with a controller.
+  - The column numbers come from the plain game's item tables. If another mod changes
+    an item's stats or adds new items, the columns can show the old numbers, or
+    nothing, for those items. Best charisma and best stealth still check the game's
+    real totals.
   - A few numbers can be off by one compared with the item panel.
   - Belts and pouches show no numbers. The top quality tier uses an estimate.
   - Trader screens and the chest/loot column are built but had little testing.

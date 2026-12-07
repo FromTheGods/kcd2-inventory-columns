@@ -32,10 +32,10 @@ has moved since:
 
     gh pr merge <number> --squash --match-head-commit <the commit it printed>
 
-What it cannot do, so a person must: read the lines the patches add (are they ours, or pasted
-game code?), look at new pictures and prose, and try the change in game. When you build a
-stranger's change, use main's build.py and tools with only the pull request's patches/ and
-src/lua/. Do not run a stranger's scripts.
+What it cannot do, so a person must: read the lines the patches and src/ours/ add (are they ours,
+or pasted game code?), look at new pictures and prose, and try the change in game. When you build
+a stranger's change, use main's build.py and tools with only the pull request's patches/,
+src/ours/ and src/lua/. Do not run a stranger's scripts.
 """
 import importlib.util
 import os
@@ -47,6 +47,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 RULES = ("files", "privacy", "patches")
 # Code a maintainer runs or relies on. A change here is listed, and from a stranger it is refused.
 PINNED = (".github", "tests", "tools", "build.py")
+# The mod's own code. A change here is what a pull request is for, so it is allowed, but it is
+# code all the same: the planner tests run src/ours/ under Node on the machine of whoever runs
+# them, and the build puts it and src/lua/ into the mod. Listed, so it is read first.
+MOD_CODE = ("src/ours", "src/lua")
 
 
 class ReviewError(Exception):
@@ -67,10 +71,11 @@ def git(repo, *args):
     return done.returncode, done.stdout.decode("utf-8", errors="replace").strip()
 
 
-def review(repo, number, remote="origin", rules=RULES, pinned=PINNED):
+def review(repo, number, remote="origin", rules=RULES, pinned=PINNED, mod_code=MOD_CODE):
     """Judge pull request <number> with this checkout's checker, without checking it out.
 
-    Returns dict(head, base, files, problems=[(rule, message)], changed=[message], own=bool).
+    Returns dict(head, base, files, problems=[(rule, message)], changed=[message],
+    mod_code=[message], own=bool).
     Raises ReviewError when it cannot be sure what it would be judging.
     """
     cr = load("check_repo")
@@ -108,13 +113,18 @@ def review(repo, number, remote="origin", rules=RULES, pinned=PINNED):
         tracked = cr.TrackedAt(repo, merge)
         problems, count = cr.run(repo, only=list(rules), tracked=tracked)
         changed = cr.changed_between(repo, base, merge, list(pinned))
+        # a folder that is in neither tree has nothing to list (unlike a pinned path, which must exist)
+        before, after = cr.tree_entries(repo, base), cr.tree_entries(repo, merge)
+        there = [p for p in mod_code if any(k == p or k.startswith(p + "/") for k in (*before, *after))]
+        mod_changed = cr.differences(before, after, there)
         # Ours or a stranger's? Only people who can push to the repository can make a branch
         # there, so: ours if the pull request's commit is the tip of a branch on the remote.
         code, heads = git(repo, "ls-remote", "--heads", remote)
         if code != 0:
             raise ReviewError(f"could not list the branches of {remote}")
         own = head in {line.split()[0] for line in heads.splitlines() if line.strip()}
-        return dict(head=head, base=base, files=count, problems=problems, changed=changed, own=own)
+        return dict(head=head, base=base, files=count, problems=problems, changed=changed,
+                    mod_code=mod_changed, own=own)
     finally:
         for ref in (merge_ref, head_ref):
             git(repo, "update-ref", "-d", ref)
@@ -138,6 +148,8 @@ def main(argv, repo=ROOT, remote="origin"):
         print(f"[{rule}] {message}")
     for message in result["changed"]:
         print(f"[code changed] {message}")
+    for message in result["mod_code"]:
+        print(f"[mod code] {message}")
     print()
     bad = bool(result["problems"])
     if result["changed"] and result["own"]:
@@ -153,6 +165,10 @@ def main(argv, repo=ROOT, remote="origin"):
         print("NOT OK to merge as it is.")
         return 1
     print("Nothing found by the rules (files, privacy, patches).")
+    if result["mod_code"]:
+        print("It changes the mod's own code (listed above as [mod code]). That is code, not data: "
+              "`node tests/planner/run.mjs` runs src/ours/ on your machine, and the build puts it in the mod. "
+              "The rules above do not judge it. Read every added line BEFORE you run the tests or build it.")
     print("Still yours to do: read the added patch lines and any new pictures or text, and try it in game.")
     print(f"To merge exactly what was judged:  gh pr merge {int(number)} --squash --match-head-commit {result['head']}")
     return 0

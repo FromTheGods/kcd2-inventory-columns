@@ -21,9 +21,11 @@ Needs Java on PATH. FFDec 26.6.0 is unpacked in `tools/ffdec` (not installed).
 squashing once the required checks pass.
 
 1. Cut a branch from `main`.
-2. Make the change. For the screens: edit `src/`, build with `--install`, try it in game, then run
-   `python -I tools/scripts/make_patches.py` so `patches/` matches `src/`.
-3. Run `python -I tools/scripts/check_repo.py` and `python -I -m unittest discover -s tests`.
+2. Make the change. For the screens: our own functions are edited in `src/ours/`, lines inside
+   the game's functions in the rebuilt scripts under `src/`. Build with `--install`, try it in
+   game, then run `python -I tools/scripts/make_patches.py` so `patches/` matches `src/`.
+3. Run `python -I tools/scripts/check_repo.py`, `python -I -m unittest discover -s tests` and
+   `node tests/planner/run.mjs`.
 4. Push the branch and open a pull request.
 5. Wait for `check`, `windows` and `lua`. Fix the cause when one fails.
 6. From a checkout of `main`, up to date with GitHub, run
@@ -146,7 +148,9 @@ and how the panel rounds charisma (several readings look rounded up, two do not)
   gets one column whose header steps through the seven numbers and sorts by the one showing.
 - `src/shared/scripts/__Packages` holds the three classes both screens share (`InventoryItem`,
   `InventoryData`, `ItemView`); `src/list` and `src/transfer` hold each screen's main script.
-  `build.py` splices the table into `InventoryItem.as`, imports the scripts into a copy of the
+  These are the game's scripts with marker lines and a few calls added; our own functions are in
+  `src/ours/` (see "Our code in files of its own").
+  `build.py` splices our files and the table into them, imports the scripts into a copy of the
   vanilla file with FFDec, and checks that every script it did not touch still decompiles to
   the same code (a class's `var Name;` member list is ignored: the decompiler guesses it from
   other scripts, so it can gain or lose a line without any code changing).
@@ -218,7 +222,9 @@ more than clothes.
 So for the charisma and stealth goals the job now asks the script for the game's totals before
 and after. `player.soul:GetDerivedStat` answers for `"charisma"` (0 to 30), and for `"con"`,
 `"vib"` and `"noi"` as fractions; the panel shows `(con + 1) * 50`, `(vib + 1) * 50` and
-`noi * 100`. The script sends them to the screen as whole hundredths (`XsSetStats`).
+`noi * 100`. The script sends them to the screen as whole numbers (`XsSetStats`): charisma in
+hundredths, the other three in ten-thousandths (hundredths of a fraction rounded away half a
+point on the panel, so a small stealth loss went unseen).
 
 - Charisma already 29.995 or more: nothing is changed, the status line says "already 30
   (maximum)".
@@ -237,10 +243,51 @@ and after. `player.soul:GetDerivedStat` answers for `"charisma"` (0 to 30), and 
   (`XsFeet`, `XsFeetIn`). Tried and dropped: "two pieces clash when they cover the same body part
   at the same layer". A mail hood and a hauberk share shoulder parts at one layer and the game
   wears both, so that is not the game's rule.
-- The put-back is checked too: if a piece the player wore at the start is still off at the end,
-  the status line says "could not put back N pieces" instead of claiming it kept the outfit.
+- The put-back is checked too (`XsMissing`): it counts the slots that do not hold what they
+  held at the start, a piece not back or a new piece left on. Any at all and the status line
+  says "old outfit not fully back, N pieces differ" instead of claiming it kept the outfit.
   While putting back, a closed or unfocused inventory makes the job wait, not give up.
-- The job stops if the outfit is switched under it.
+- The job stops if the outfit is switched under it. That is looked at first on every tick,
+  before any click, so no click lands in the other outfit.
+
+Added 2026-12-07, after a review of the 0.11.0 code and the first tests without the game:
+
+- Legs and footwear are one choice for protection and balanced (`XsPlan`). A leg piece with
+  feet has to beat the best plain legs and the best shoes together; before, the leg group was
+  picked first and the shoes were lost without being counted. The feet rule goes by what a
+  piece covers, so it also holds for the five hose-slot pieces with feet (archetype 106); that
+  one was not tried in game.
+- Charisma and stealth: when the plan is not better than what is worn, by the mod's own sum,
+  nothing is changed (`XsPlanLook`). Before, an equal plan could swap pieces for no gain.
+- A piece put on three times in one run keeps coming off some way the two-piece rule does not
+  see (a ring of three, say). It is left out and the plan is made again (`XsPutOn`).
+- A run that reaches 60 steps says so: ", stopped at the step limit", and a log line.
+- A weapon or shield is asked for once in a run, whatever came of it (`job.asked`).
+- Before a second click on a piece, the job looks at the row again. A slow first click that
+  showed in between is taken as done. A game slower than about 1.7 s per click still cannot be
+  told from one that ignored the click.
+
+A second review, of those changes, found four more things, fixed the same night:
+
+- "Keep what is worn when no plan beats it" let stealth keep a worn helmet whose numbers beat a
+  bare head. For stealth it is skipped while a piece stealth never wears is on.
+- The step count goes up on waiting ticks too, so a run that finished its plan near step 60
+  could be called "stopped at the step limit" while it only waited for the game's totals. The
+  limit now applies only when there is work left over.
+- One put-on could leave out two pieces: the two-piece rule and the "three times" rule in the
+  same tick. `XsPushed` now says when it left a piece out, and that put-on is not counted.
+- The files in `src/ours/` are code, and the planner tests run them under Node on the machine
+  of whoever runs the tests. `review_pr.py` now lists a pull request's changes there and in
+  `src/lua/` as `[mod code]` and says to read them before running anything. The names rule
+  for those files (`splice.py`, `foreign_lines`) is a tripwire against a pasted game function,
+  not a guard; four ways round it that a slip could take are closed and tested.
+
+Known limits of the tests: the fake game changes every row in the same instant, where the game
+may update a pushed-off row a tick later, and the fake stands in for the Lua script (one test
+holds the two sides' scaling against each other, nothing more). The game test covers both.
+
+All of this ran in the game on 2026-12-07 on both test saves (F6 to F10, `xs_test_restore`,
+`xs_dump`), with no refusals in the log.
 - No answer from the script within 800 ms: the job runs as it did before, without the check.
 
 Every run writes lines starting `[InventoryColumns]` to `kcd.log`: the totals before, the plan
@@ -251,8 +298,92 @@ Console command `xs_test_restore` (no key) runs best charisma and then acts as i
 were worse, to see the put-back path work. Seen working on the tester's save: every number came
 back exactly.
 
+Console command `xs_dump` (no key, added 2026-12-06) writes every piece auto equip can choose
+from to the log, one line each starting `dump`: id, slot, archetype, the seven column numbers,
+quality, condition, what it needs, which outfits wear it, name, and the cover and importance
+rows those pieces use (`src/ours/list/dump.as`). The tests read that format
+(`tests/planner/fixture.mjs`), so a tester's log, copied to `build/dumps/` on your own machine,
+runs through them. A real dump is the game's data and is never committed. Run in the game on
+2026-12-07: 33 pieces and their cover rows came out as the tests expect.
+
 Still a model, not checked: best protection and balanced. They have no single game number to
 hold against.
+
+## Our code in files of its own, and tests without the game (2026-12-06)
+
+Until now our functions sat inside the game's decompiled scripts, which git does not track, so
+they could only be read as 1,700 `+` lines of a patch. They are now plain files:
+
+| File under `src/ours/` | What is in it |
+|---|---|
+| `list/planner.as` | which pieces make the best outfit: `XsScore`, `XsPlan`, `XsLook`, `XsClimb`, `XsPlanLook`, the weapon choice, `g_XsClash`, `g_XsNeeds` |
+| `list/job.as` | the equip job (`XsEquipStep` and what it calls), the check against the game's totals, the put-back, the log, `fc_xs...`, "Set all 3" |
+| `list/dump.as` | the `xs_dump` console command |
+| `list/chrome.as` | header icons and sort marks, the auto equip buttons, outfit pickers, status line, column lines |
+| `transfer/headers.as` | the chest and loot screen's one column header |
+| `character/outfit.as` | `fc_xsOutfitNext` |
+| `shared/ItemView.members.as`, `shared/InventoryItem.members.as` | the members we add to those two game classes (class members, indented as the decompiler writes them) |
+
+- **How they get in.** The patched game script holds one line per file where it belongs,
+  `/*XS_OURS:list/planner.as*/`. `build.py` replaces that line with the file's text when it
+  stages the scripts (`tools/scripts/splice.py`), then puts the generated table in at the
+  `XS_DATA` line as before (that line now sits in `InventoryItem.members.as`). The patches shrank
+  from 2,339 added lines to under 100: the marker lines and the lines where the game's functions
+  call ours.
+- **Not moved:** `InventoryData.as`. Apart from three static members, our edits there are lines
+  inside the game's own sort functions. Also left in the patches: the calls from game functions
+  into ours, and twelve lines inside the chest screen's `UpdateSortButtons`.
+- **Proof that the move changed nothing** (kept under `build/refactor/`, not tracked). The three
+  `.gfx` files were built before and after. With the whole list block in one file at its old
+  place, all three came out byte-identical, so the splice itself loses nothing. With the list's
+  functions then sorted into files by job, `ApseCharacter.gfx` and `ItemTransfer.gfx` are still
+  byte-identical; `ApseInventoryList.gfx` differs because its functions stand in another order.
+  Its scripts were exported with FFDec from both builds, as ActionScript and as P-code: 62 of 63
+  script files are identical, and in the main script all 110 functions are there in both, each
+  with the same text and the same instructions (jump labels renumbered, since they are named
+  after addresses), and the lines outside functions are the same in the same order.
+- **Order of functions does not matter here** because everything outside a function in the main
+  script (the game's own `Init();` and its variables) stands at the end, after all of ours.
+
+**The tests** (`tests/planner/`, `node tests/planner/run.mjs`) load those files as JavaScript and
+run them against a fake game: see `CONTRIBUTING.md`, "The auto equip tests". What they cover: all
+four goals on two inventories end cleanly; charisma already 30; the check against the game's
+totals, down to 0.3 of a point for stealth; the put-back, in full and when a piece is refused or
+a new piece stays on; two pieces that take each other off, and three that knock each other off
+in a ring; the step limit; leg armour and hose with feet, boots and spurs; weapons asked for
+once; a slow game; a script that never answers; an outfit switched mid-job; "Set all 3";
+`xs_dump`; the planner's own tables (`g_XsClash`, `g_XsNeeds`) on 200 random inventories; its
+sum against the rules measured above.
+
+The inventories the tests run on (`tests/planner/fixtures/`) are **made up**: names, numbers,
+the body's subparts, what each kind of clothing covers. Nothing in them is the game's. Real
+inventories stay on the machine, under `build/dumps/`, where `local.test.mjs` finds them and
+checks the readings of this file against them (35 subparts adding up to 42, naked 80 and 60,
+the padded jacket's noise of 15).
+
+What the tests are not: the game. The fake game's rules are this file's, so a wrong belief here
+passes there. And three things run differently under Node than in the game (`as2.mjs` lists
+them); the one to remember is the next trap below about `<=`.
+
+**Defects the tests found.** Fixed on 2026-12-07, and now ordinary tests:
+
+1. *A click in the wrong outfit.* `XsEquipStep` double-clicked a row it had focused on the tick
+   before, and only then looked whether the outfit was still the job's. A switch in between
+   (120 ms, once per piece) let that click land in the new outfit. The outfit is now looked at
+   first.
+2. *"Kept yours" with a piece too many.* After a put-back, `XsMissing` counted start pieces that
+   were missing but not new pieces still on. It now counts slots that do not hold what they held
+   at the start, and the status line says "old outfit not fully back, N pieces differ".
+
+3. *A slow click undone by the second try.* The job waits 1.5 s for a double-click to show, then
+   counts a failed try, focuses the row again and double-clicks again one tick later. It did not
+   look at the row once more, so a first click that showed in that gap (the game took 1.56 to
+   1.68 s) was clicked off again and read as "refused". It now looks before the second click.
+
+Still open, and not something a test can settle: a game slower than about 1.7 s a click cannot
+be told from one that ignored the click, so every piece would be toggled twice. That is the
+1.5 s wait itself. How slow the real game can get is not known; on the two test saves a click
+shows well inside it.
 
 ## Traps
 
@@ -274,6 +405,10 @@ hold against.
   each word, so tooltips must be localisation keys.
 - FFDec compiles `x = undefined;` on a local as a bare `x;` (the assignment is lost), and
   `!(a >= b)` behaves as `a < b`, which is false when `a` is undefined. Use sentinels and helpers.
+- Flash has no "less or equal" instruction. `a <= b` is compiled as "not (a > b)" and `a >= b` as
+  "not (a < b)" (seen in the P-code export, 2026-12-06), so both are **true** when either side is
+  undefined. JavaScript says false. The Node tests run our code as JavaScript, so they cannot see
+  a bug that hangs on this; their inventories give every piece all its numbers.
 - The build's "untouched scripts" check ignores `var Name;` member lines; see `same_code`.
 - Tested in game on 2026-12-05 (build 0.3): the player inventory, all tabs, sorting both ways, icon headers and tooltips.
   Not yet seen in game: the trader screens and the chest and loot screen.

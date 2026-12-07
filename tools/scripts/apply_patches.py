@@ -4,6 +4,10 @@ The mod's screen scripts are the game's decompiled scripts with our edits added.
 text is not ours to publish, so the repository holds only patch files: what to add to, and take
 out of, each game file. This script puts the two together again.
 
+The rebuilt scripts are not yet complete: where a file of our own code belongs they hold a marker
+line, /*XS_OURS:<file>*/. Those files are in the repository as they are (src/ours/), and build.py
+puts them in when it builds (see splice.py). This script neither reads nor writes src/ours/.
+
 Run:  python -I apply_patches.py <vanilla dir> <patches dir> <out dir> [--force]
 
     <vanilla dir>  the game files, laid out as make_patches.py expects (see VANILLA LAYOUT below)

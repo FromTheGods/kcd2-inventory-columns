@@ -353,6 +353,20 @@ class CommandLine(MadeUpRepo):
         self.assertIn("a branch of this repository", out)
         self.assertIn("read those changes", out)
 
+    def test_a_change_to_the_mods_own_code_is_listed_and_said_to_be_code(self):
+        self.pull_request(7, {"src/ours/list/job.as": b"function XsA()\n{\n}\n"})
+        code, out = self.run_review(7)
+        self.assertEqual(code, 0, out)
+        self.assertIn("[mod code] src/ours/list/job.as: added", out)
+        self.assertIn("BEFORE you run the tests", out)
+
+    def test_a_pull_request_that_leaves_the_mods_code_alone_gets_no_such_line(self):
+        self.pull_request(7, {"README.md": b"# readme\n\nmore\n"})
+        code, out = self.run_review(7)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("[mod code]", out)
+        self.assertNotIn("BEFORE you run the tests", out)
+
     def test_our_own_branch_with_a_game_file_is_still_exit_1(self):
         self.pull_request(7, {"vanilla/x.as": b"game code\n"}, own=True)
         self.assertEqual(self.run_review(7)[0], 1)

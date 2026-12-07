@@ -5,6 +5,12 @@ cannot be published as they are. This script writes, for each of them, a patch f
 only our added lines and the few game lines we removed or replaced. Someone with their own copy
 of the game files rebuilds src/ from the patches with apply_patches.py.
 
+Code that is wholly ours is not in those files at all. It lives in src/ours/ (tracked, edited
+directly) and the game script holds one marker line per file, /*XS_OURS:<file>*/, which build.py
+replaces with the file's text (see splice.py). So a patch holds the marker lines and the few
+lines where the game's own functions call ours. Before writing anything this script checks that
+src/ and src/ours/ fit together; see ours_problems().
+
 Run:  python -I make_patches.py            (reads vanilla/ and src/, writes patches/)
       python -I make_patches.py --stats    (only count what the patch files on disk hold)
 
@@ -49,20 +55,22 @@ OTHER_COPIES = {
     "shared/scripts/__Packages/InventoryItem.as": ["as/ItemTransfer/scripts/__Packages/InventoryItem.as"],
     "shared/scripts/__Packages/ItemView.as": ["as/ItemTransfer/scripts/__Packages/ItemView.as"],
 }
-# folders under src/ that are ours alone (lua, localization) or generated (generated): no patch
-NOT_PATCHED = ("lua", "localization", "generated")
+# folders under src/ that are ours alone (lua, localization, ours) or generated (generated): no patch
+NOT_PATCHED = ("lua", "localization", "generated", "ours")
 
 
-def load_apply():
-    """The reader and applier live in apply_patches.py; load it by path (python -I has no script dir)."""
+def load(name):
+    """Load a sibling script by path (python -I has no script dir). The patch reader and applier
+    live in apply_patches.py, the marker lines for our own code in splice.py."""
     sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
-    spec = importlib.util.spec_from_file_location("apply_patches", os.path.join(HERE, "apply_patches.py"))
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-ap = load_apply()
+ap = load("apply_patches")
+sp = load("splice")
 
 
 def read(path):
@@ -154,8 +162,46 @@ def src_files(src_dir):
     return sorted(found)
 
 
-def write_patches(vanilla_dir, src_dir, patches_dir):
+def ours_problems(src_dir):
+    """What does not fit between the game scripts under src/ and our own files under src/ours/.
+
+    Every file under src/ours/ must be asked for by exactly one marker line in a game script, and
+    every marker must name a file that is there. A game script must not also hold a function that
+    one of our files defines: that happens when a built (spliced) script is copied back into
+    src/, and would put our code into a patch again, twice over in the build.
+    """
     problems = []
+    ours_dir = os.path.join(src_dir, sp.OURS_DIR)
+    ours = {}
+    for d, _dirs, names in os.walk(ours_dir):
+        for n in names:
+            rel = os.path.relpath(os.path.join(d, n), ours_dir).replace(os.sep, "/")
+            ours[rel] = read(os.path.join(d, n)).decode("utf-8", errors="replace")
+    asked = {}
+    for rel in sorted(MAPPING):
+        path = os.path.join(src_dir, *rel.split("/"))
+        if not rel.endswith(".as") or not os.path.isfile(path):
+            continue
+        text = read(path).decode("utf-8", errors="replace")
+        for line, name in sp.markers(text):
+            if name in asked:
+                problems.append(f"src/{rel}:{line}: src/ours/{name} is already asked for by src/{asked[name]}")
+            elif name not in ours:
+                problems.append(f"src/{rel}:{line}: the marker names src/ours/{name}, which does not exist")
+            asked.setdefault(name, rel)
+        here = set(sp.defined(text))
+        for name, body in sorted(ours.items()):
+            twice = sorted(here & set(sp.defined(body)))
+            if twice:
+                problems.append(f"src/{rel} defines {', '.join(twice)}, and so does src/ours/{name}. The game "
+                                "script should hold only the marker line; was a built script copied back?")
+    for name in sorted(set(ours) - set(asked)):
+        problems.append(f"src/ours/{name}: no marker line in a game script asks for it, so it is never built in")
+    return problems
+
+
+def write_patches(vanilla_dir, src_dir, patches_dir):
+    problems = ours_problems(src_dir)
     on_disk = src_files(src_dir)
     for rel in on_disk:
         if rel not in MAPPING:

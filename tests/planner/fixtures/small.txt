@@ -1,0 +1,37 @@
+# A small made-up inventory for a low-level character: 11 pieces of cloth and one quilted jack,
+# no plate, no mail, no weapons.
+#
+# NOTHING here is taken from the game: names, numbers, body subparts and what the archetypes
+# cover are invented for the tests. The body and the layers are the made-up ones of large.txt,
+# which explains them. The format is the one the console command xs_dump writes; see ../fixture.mjs.
+#
+# Outfit 1 (worn bit 1) is on: hood, short tunic, brown hose, low shoes.
+# Outfit 2 (bit 2): long tunic, patched hose, ankle boots. Outfit 3 is empty.
+#
+# Slots: 7 coat, 8 gloves, 23 hood, 30 shoes and boots, 33 cap, 35 tunic, 36 padded body, 40 hose.
+dump begin outfit 0 str 8 agi 9 items 12
+dump imp 101:3,102:2,110:2,111:2,120:4,121:3,122:2,130:1,131:1,132:1,133:1,140:1,141:1,150:2,151:2,152:1,153:1,53:1,59:1,160:1
+dump arch 201 102,60,110,60,111,60
+dump arch 203 101,20
+dump arch 210 120,20,121,20,122,20,130,20,131,20
+dump arch 211 120,20,121,20,122,20,130,20,131,20,132,20,133,20
+dump arch 212 120,20,121,20,122,20,130,20,131,20,132,20,133,20
+dump arch 240 110,50,111,50,120,50,121,50,122,50,130,50,131,50,132,50,133,50,150,50,151,50
+dump arch 241 120,50,121,50,122,50
+dump arch 250 140,40
+dump arch 260 150,10,151,10,152,10,153,10
+dump arch 280 53,12,59,12
+dump arch 281 152,12,153,12,53,12,59,12
+dump item id=s01 kind=A slot=23 arch=201 x=3,42,88,9,1,2,4 q=2 health=0.92 str=0 agi=0 wclass=-1 stat=4 worn=1 name=Grey hood
+dump item id=s02 kind=A slot=33 arch=203 x=9,63,74,5,1,1,3 q=1 health=0.85 str=0 agi=0 wclass=-1 stat=3 worn=0 name=Wool cap
+dump item id=s03 kind=A slot=35 arch=210 x=5,20,88,7,1,1,2 q=2 health=0.95 str=0 agi=0 wclass=-1 stat=2 worn=1 name=Short tunic
+dump item id=s04 kind=A slot=35 arch=211 x=6,55,72,11,2,2,3 q=3 health=1 str=0 agi=0 wclass=-1 stat=3 worn=2 name=Long tunic
+dump item id=s05 kind=A slot=36 arch=212 x=7,45,74,33,10,30,26 q=2 health=0.74 str=0 agi=0 wclass=-1 stat=30 worn=0 name=Quilted jack
+dump item id=s06 kind=A slot=7 arch=240 x=6,76,73,12,1,2,4 q=2 health=0.9 str=0 agi=0 wclass=-1 stat=4 worn=0 name=Town coat
+dump item id=s07 kind=A slot=7 arch=241 x=10,47,89,14,1,2,3 q=1 health=0.6 str=0 agi=0 wclass=-1 stat=3 worn=0 name=Old surcoat
+dump item id=s08 kind=A slot=40 arch=260 x=11,5,28,18,1,1,2 q=2 health=0.97 str=0 agi=0 wclass=-1 stat=2 worn=1 name=Brown hose
+dump item id=s09 kind=A slot=40 arch=260 x=3,46,19,13,2,2,3 q=3 health=0.8 str=0 agi=0 wclass=-1 stat=3 worn=2 name=Patched hose
+dump item id=s10 kind=A slot=30 arch=280 x=5,22,74,21,1,2,1 q=2 health=0.88 str=0 agi=0 wclass=-1 stat=2 worn=1 name=Low shoes
+dump item id=s11 kind=A slot=30 arch=281 x=8,2,73,27,1,2,1 q=2 health=0.93 str=0 agi=0 wclass=-1 stat=2 worn=2 name=Ankle boots
+dump item id=s12 kind=A slot=8 arch=250 x=1,68,29,10,2,4,5 q=1 health=0.7 str=0 agi=0 wclass=-1 stat=5 worn=0 name=Work gloves
+dump end items 12
