@@ -64,6 +64,7 @@ So a fine shirt under a plain coat is worth nothing, and the goals take a plain 
 [size=4][b]Installation[/b][/size]
 Unzip. You get a folder named [b]inventory_columns[/b].
 [list]
+[*][b]Steam:[/b] easiest is to subscribe on the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3852185579]Steam Workshop[/url] instead. Use one or the other, not both.
 [*][b]Steam, Epic, GOG:[/b] put it in <game folder>\Mods\ (make the Mods folder if there is none).
 [*][b]PC Game Pass / Xbox app:[/b] put it in Documents\kingdomcome_mods\ (not the game folder).
 [/list]

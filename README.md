@@ -12,8 +12,10 @@ A mod for **Kingdom Come: Deliverance II** (PC, game version 1.5.6).
 
 ## Get the mod
 
-Download the zip from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127) and follow the README inside it.
-Players do not need anything from this repository.
+- **Steam:** subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852185579) and start the game.
+- **PC Game Pass, Epic, GOG:** download the zip from [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127) and follow the README inside it.
+
+Use one or the other, not both. Players do not need anything from this repository.
 
 ## What is in this repository, and what is not
 

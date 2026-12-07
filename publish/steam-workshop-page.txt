@@ -1,0 +1,108 @@
+STEAM WORKSHOP PAGE - UPLOADED AND PUBLIC SINCE 2026-12-06
+Item: https://steamcommunity.com/sharedfiles/filedetails/?id=3852185579
+(Everything between the ===== lines is one field. Steam's uploader is said to wipe the
+description on every update, so this file is the copy to paste back each time.)
+
+
+===== TITLE =====
+Inventory Columns and Auto Equip
+
+
+===== FOLDER TO UPLOAD =====
+dist\workshop\inventory_columns   (the folder that holds mod.manifest; same files as the
+0.10.0 zip on Nexus, without the readme)
+
+
+===== COVER IMAGE (must be under 1 MB) =====
+publish\images\steam-cover-square.jpg   (square, 1024 x 1024)
+More pictures to add on the item's page afterwards: 01, 02 and 03 in publish\images\
+
+
+===== TAGS =====
+User Interface, Utilities, Armour and Clothing
+(The uploader's full list: Alchemy, Armour and Clothing, Audio, Combat, Cheat, Gameplay, Minigames,
+Models, NPCs, Performance, Skills and Stats, Textures, User Interface, Utilities, Visuals and
+Graphics, Weapons.)
+
+
+===== VISIBILITY =====
+Public. (It started hidden; it was tested on the Steam copy first.)
+
+
+===== DESCRIPTION (Steam formatting) =====
+See what your gear is really worth without opening every item, and put on the best outfit for the job with one key. Built for game version [b]1.5.6[/b], mouse and keyboard.
+
+[h2]What it does[/h2]
+Adds seven sortable columns to the inventory list, and auto equip that scores a whole outfit the way the game does.
+
+[h2]Key features[/h2]
+[list]
+[*][b]Seven sortable columns:[/b] charisma, conspicuousness, visibility, noise, stab, slash, blunt. Click a column's icon to sort by it.
+[*][b]Real numbers:[/b] quality, wear and dirt are counted, so you see what the item is worth right now.
+[*][b]F6[/b] best protection (also picks your best weapon; press E when the game asks for the slot)
+[*][b]F7[/b] best charisma
+[*][b]F8[/b] best stealth (quiet, dark, covered; no helmet, mail or plate)
+[*][b]F9[/b] balanced
+[*][b]F10[/b] fills all three outfits at once, each with the goal shown beside its shield in the bottom bar
+[*]Skips gear under 10% condition and gear you lack the strength or agility for.
+[*]One extra column on chest and loot screens.
+[/list]
+The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
+
+[h2]Why the charisma and stealth goals are right[/h2]
+The game does not average your clothes. Measured in game, one piece at a time:
+[list]
+[*]Each part of your body counts only the [b]outermost[/b] piece on it.
+[*]Bare skin counts as zero charisma and is very conspicuous.
+[*]Every piece you wear adds noise, even a hidden one.
+[/list]
+So a fine shirt under a plain coat is worth nothing, and the goals take a plain outer piece off when it hides a better one.
+
+[h2]Installation[/h2]
+Click [b]Subscribe[/b] and start the game. Nothing else is needed.
+[list]
+[*]If you have a [b]mod_order.txt[/b], the game loads only the mods listed in it. Add a line: inventory_columns
+[*]If you already put this mod in your Mods folder by hand, delete that copy first. Two copies of the same mod do not mix.
+[*]To remove the mod, unsubscribe. Saves are not touched.
+[/list]
+Not on Steam? The same mod is on Nexus Mods for PC Game Pass, Epic and GOG: https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127
+
+[h2]Compatibility[/h2]
+[list]
+[*][b]Game version 1.5.6 only.[/b] After a game update the game switches the mod off by itself until a new version is posted. Nothing breaks; the inventory just looks normal again.
+[*]Conflicts with mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
+[*]Fine with mods that only rename or re-sort items.
+[*]Not tested with a controller.
+[/list]
+
+[h2]Known issues[/h2]
+[list]
+[*]Trader screens and the chest/loot column have had little testing.
+[*]Belts and pouches show no numbers.
+[*]A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
+[*]Balanced (F9) uses a rougher rule for its charisma part.
+[*]Your outfit goal picks reset when you close the game.
+[/list]
+
+[h2]Credits[/h2]
+[list]
+[*]Code written with Claude (Anthropic's AI assistant), directed and tested by me.
+[*]Screen files edited with JPEXS Free Flash Decompiler.
+[*]Source and build notes: https://github.com/FromTheGods/kcd2-inventory-columns
+[/list]
+
+[h2]Found a problem?[/h2]
+Post it in the comments with your game version and a screenshot. If the mod does not show up at all, check for a mod_order.txt first.
+
+
+===== CHANGE NOTE (first upload) =====
+0.10.0 - First version on the Workshop. Built for game version 1.5.6.
+
+
+===== BEFORE IT GOES PUBLIC =====
+- Subscribe on the Steam account, start the Steam copy of the game, check the columns and F6 to F10.
+- Check that the Game Pass copy in Documents\kingdomcome_mods is not picked up by the Steam game
+  (it should not be: the Steam game reads <game>\Mods and the Workshop folder).
+- Warhorse's Workshop rules: own work, no malicious code, accurate tags, a clear thumbnail, no
+  ads or outside monetisation inside the mod, no outside downloads needed.
+  https://warhorse.youtrack.cloud/articles/KM-A-87
