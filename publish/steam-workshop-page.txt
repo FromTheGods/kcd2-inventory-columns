@@ -10,7 +10,7 @@ Inventory Columns and Auto Equip
 
 ===== FOLDER TO UPLOAD =====
 dist\workshop\inventory_columns   (the folder that holds mod.manifest; same files as the
-0.11.0 zip on Nexus, without the readme)
+0.11.1 zip on Nexus, without the readme)
 
 
 ===== COVER IMAGE (must be under 1 MB) =====
@@ -98,6 +98,7 @@ Post it in the comments with your game version and a screenshot. For auto equip 
 
 
 ===== CHANGE NOTES =====
+0.11.1 - Steadier auto equip: leg armour with built-in feet is weighed against your legs and shoes together, a run stops cleanly if you switch outfit, a slow click is no longer undone, and a piece that keeps coming off is left out. Best stealth sees smaller changes.
 0.11.0 - Tidier list: a dividing line for every column, even spacing, shields centred. Best charisma and best stealth now check the game's own totals and put your old outfit back if the new one is not better.
 0.10.0 - First version on the Workshop. Built for game version 1.5.6.
 
