@@ -25,7 +25,7 @@ Quality of Life, Gameplay, Utilities for Players
 
 
 ===== MOD VERSION =====
-0.11.0
+0.11.1
 
 
 ===== AUTHOR =====
@@ -109,13 +109,20 @@ The mod's code (ActionScript, Lua and the build tools) and this page's text were
 
 
 ===== FILE =====
-Main file: InventoryColumns-0.11.0.zip, shown as "Inventory Columns and Auto Equip", version 0.11.0
+Main file: InventoryColumns-0.11.1.zip, shown as "Inventory Columns and Auto Equip", version 0.11.1
 File description:
 For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
 "Allow mod manager download": off until the zip has been tried with Vortex.
 
 
 ===== CHANGELOG =====
+0.11.1
+- Best protection and balanced now weigh leg armour with built-in feet against your best legs and shoes together. Before, it could cost you good shoes for a small gain.
+- Auto equip is steadier: it stops cleanly if you switch outfit while it runs, no longer undoes a slow click with a second one, and leaves out a piece that keeps coming off instead of trying it over and over.
+- Best stealth sees smaller changes when it checks the game's totals. Best charisma and best stealth change nothing when no outfit is better than yours.
+- If your old outfit cannot be put back in full, the mod says how many pieces differ.
+- Known issue added to the page: other mods that change item stats can make the columns show the plain game's numbers.
+
 0.11.0
 - The list is tidier: every column has its own dividing line, the columns are evenly spaced, and the outfit shields sit in the middle of their column.
 - Best charisma and best stealth now check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma nothing is changed. Before, a high-level character could lose charisma by pressing F7.

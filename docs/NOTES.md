@@ -37,6 +37,12 @@ squashing once the required checks pass.
 could edit. Step 6 is the trusted run: `main`'s copy of the rules, on the maintainer's machine.
 What each rule looks for is in `CONTRIBUTING.md`.
 
+Because step 6 uses `main`'s rules, a change that brings a new folder or a new kind of file is
+refused by it: `main` does not know the new thing yet. Do not override that. Put the rule change
+in a small pull request of its own (the checks, their tests, nothing that needs the new files),
+merge it, then merge `main` into the big branch and run step 6 again. Done so on 2026-12-07:
+pull request 6 (the rules for `src/ours/` and the Node tests), then pull request 5.
+
 How `review_pr.py` stays safe against a hostile pull request (found by review, 2026-12-06):
 
 - It **never checks the pull request out**. A first version wrote the files to a scratch folder.

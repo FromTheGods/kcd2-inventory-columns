@@ -1,6 +1,16 @@
-INVENTORY COLUMNS  (version 0.11.0)
+INVENTORY COLUMNS  (version 0.11.1)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.11.1
+  - Best protection and balanced now weigh leg armour with built-in feet against your
+    best legs and shoes together. Before, it could cost you good shoes for a small gain.
+  - Auto equip is steadier. It stops cleanly if you switch outfit while it runs, it no
+    longer undoes a slow click with a second one, and a piece that keeps coming off is
+    left out instead of being tried over and over.
+  - Best stealth now sees smaller changes when it checks the game's totals. Best
+    charisma and best stealth change nothing when no outfit is better than yours.
+  - If your old outfit cannot be put back in full, the mod says how many pieces differ.
 
 NEW IN 0.11.0
   - The list is tidier. Every column now has its own dividing line, the columns are
