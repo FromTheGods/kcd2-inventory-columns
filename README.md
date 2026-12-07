@@ -24,12 +24,15 @@ This is the **source for the parts we wrote**. It holds no game files.
 | Here | Not here |
 |---|---|
 | `build.py`, `tools/scripts/` - the build and the generators | The game's screen files (`.gfx`) and their decompiled scripts |
-| `patches/` - our changes to the game's screen scripts and UI definitions, as differences only | The game's data tables, and the item table generated from them |
-| `src/lua/`, `src/localization/` - files that are entirely ours | JPEXS Free Flash Decompiler (get it from its own project) |
+| `src/ours/` - our own ActionScript: the columns, the auto equip planner and job | The game's data tables, and the item table generated from them |
+| `patches/` - where the game's screen scripts and UI definitions call ours, as differences only | JPEXS Free Flash Decompiler (get it from its own project) |
+| `src/lua/`, `src/localization/` - the script and text, entirely ours | |
+| `tests/` - tests of the tools, and of the auto equip code against a fake game (made-up inventories) | |
 | `docs/NOTES.md` - how it works, the measured rules, the traps | |
 
 The mod changes three of the game's Scaleform screens. Those screens belong to Warhorse Studios,
-so their code is not published here. The `patches/` files record only what we added or changed.
+so their code is not published here. Our own functions live in `src/ours/`; the `patches/` files
+record only the lines where the game's scripts call them, and the build puts the two together.
 To rebuild the mod you need your own copy of the game.
 
 ## Build it yourself
@@ -56,8 +59,9 @@ You need: the game (version 1.5.6), Python 3, Java, and
 4. Build: `python -I build.py` (add `--dist` for a zip, `--install` to copy it into the
    Game Pass mods folder).
 
-The build imports the scripts into copies of the game's screens with FFDec, then decompiles the
-result and checks that every script it did not mean to touch is unchanged.
+The build puts our code from `src/ours/` into the rebuilt scripts (each has a marker line where a
+file goes), imports them into copies of the game's screens with FFDec, then decompiles the result
+and checks that every script it did not mean to touch is unchanged.
 
 After a game update the patches will not apply. The screens have to be extracted again and the
 changes carried over by hand.

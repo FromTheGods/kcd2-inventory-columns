@@ -195,6 +195,7 @@ class Files(TempRepo):
             for n in names:
                 self.copy_real(os.path.relpath(os.path.join(d, n), ROOT).replace(os.sep, "/"))
                 found += 1
+        self.assertGreater(found, 0)
         self.assertEqual(self.problems(cr.check_files), [])
 
     def test_game_and_archive_file_types_are_refused(self):

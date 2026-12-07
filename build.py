@@ -1,12 +1,14 @@
 """Build the Inventory Columns mod for Kingdom Come: Deliverance II.
 
-Steps: stage the edited scripts (with the generated stats table spliced in), import them into
-a copy of the game's own screen file with FFDec, check the result, pack it as a mod.
+Steps: stage the edited scripts (with our own code from src/ours/ and the generated stats table
+spliced in), import them into a copy of the game's own screen file with FFDec, check the result,
+pack it as a mod.
 
 Run:  python -I build.py            (build only)
       python -I build.py --install  (build, then copy into Documents\\kingdomcome_mods)
 """
 import filecmp
+import importlib.util
 import os
 import re
 import shutil
@@ -56,6 +58,18 @@ MANIFEST = f"""<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+def load_tool(name):
+    """Load tools/scripts/<name>.py as a module (python -I has no script folder on its path)."""
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "tools", "scripts", name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+splicer = load_tool("splice")
+
+
 def run(args):
     p = subprocess.run(["java", "-jar", JAR, "-cli"] + args, capture_output=True, text=True, errors="replace")
     out = (p.stdout or "") + (p.stderr or "")
@@ -66,7 +80,25 @@ def run(args):
     return out
 
 
-def stage(src_name, stage_dir):
+def read_ours(path):
+    with open(os.path.join(ROOT, "src", splicer.OURS_DIR, *path.split("/")), encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def ours_files():
+    """Every file under src/ours, as "/" paths relative to it."""
+    top = os.path.join(ROOT, "src", splicer.OURS_DIR)
+    return {os.path.relpath(os.path.join(d, n), top).replace(os.sep, "/")
+            for d, _dirs, names in os.walk(top) for n in names}
+
+
+def stage(src_name, stage_dir, used):
+    """Copy a screen's scripts to stage_dir, ready for FFDec. Returns the scripts staged.
+
+    Our own code is put in where the patched game scripts hold a marker line: the files under
+    src/ours/ (tools/scripts/splice.py), then the generated stats table at the XS_DATA line,
+    which one of those files carries. `used` collects the src/ours files that went in.
+    """
     if os.path.exists(stage_dir):
         shutil.rmtree(stage_dir)
     if src_name in SHARED:
@@ -74,6 +106,15 @@ def stage(src_name, stage_dir):
         shutil.copytree(os.path.join(ROOT, "src", "shared", "scripts"), os.path.join(stage_dir, "scripts"))
     shutil.copytree(os.path.join(ROOT, "src", src_name, "scripts"), os.path.join(stage_dir, "scripts"),
                     dirs_exist_ok=True)
+    staged = [os.path.join(d, n) for d, _dirs, names in os.walk(os.path.join(stage_dir, "scripts")) for n in names]
+    for path in staged:
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        spliced, files = splicer.splice(text, read_ours)
+        if files:
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(spliced)
+            used.update(files)
     if src_name in SHARED:
         snippet = open(os.path.join(ROOT, "src", "generated", "XsData.snippet"), encoding="utf-8").read()
         item = os.path.join(stage_dir, "scripts", "__Packages", "InventoryItem.as")
@@ -81,8 +122,10 @@ def stage(src_name, stage_dir):
         assert text.count("/*XS_DATA*/") == 1, "marker missing in InventoryItem.as"
         with open(item, "w", encoding="utf-8", newline="\n") as f:
             f.write(text.replace("/*XS_DATA*/", snippet.rstrip("\n")))
-    return [os.path.relpath(os.path.join(d, n), os.path.join(stage_dir, "scripts"))
-            for d, _dirs, names in os.walk(os.path.join(stage_dir, "scripts")) for n in names]
+    for path in staged:
+        with open(path, encoding="utf-8", newline="") as f:
+            assert "/*XS_" not in f.read(), f"a marker was left in {path}"
+    return [os.path.relpath(path, os.path.join(stage_dir, "scripts")) for path in staged]
 
 
 def same_code(a, b):
@@ -102,9 +145,9 @@ def same_code(a, b):
     return code(a) == code(b)
 
 
-def build_screen(name, src_name, work):
+def build_screen(name, src_name, work, used):
     stage_dir = os.path.join(work, "stage", src_name)
-    changed = stage(src_name, stage_dir)
+    changed = stage(src_name, stage_dir, used)
     vanilla = os.path.join(ROOT, "vanilla", "ui", name + ".gfx")
     swf_in = os.path.join(work, name + ".swf")
     gfx_out = os.path.join(work, name + ".gfx")
@@ -138,7 +181,11 @@ def build_screen(name, src_name, work):
 def main():
     work = os.path.join(ROOT, "build", "work")
     os.makedirs(work, exist_ok=True)
-    built = {name: build_screen(name, src, work) for name, src in SCREENS.items()}
+    used = set()
+    built = {name: build_screen(name, src, work, used) for name, src in SCREENS.items()}
+    unused = ours_files() - used
+    assert not unused, f"files under src/ours that no marker line asks for: {sorted(unused)}"
+    print(f"our own code: {len(used)} files from src/ours spliced in")
     mod = os.path.join(ROOT, "build", "mod", MOD_ID)
     if os.path.exists(mod):
         shutil.rmtree(mod)

@@ -191,6 +191,7 @@ class RealFiles(unittest.TestCase):
                 with open(os.path.join(d, n), encoding="utf-8") as f:
                     self.assertEqual(sp.foreign_lines(rel, f.read()), [], rel)
                 found += 1
+        self.assertGreater(found, 0, "src/ours is empty or missing")
 
 
 if __name__ == "__main__":

@@ -85,6 +85,7 @@ To remove the mod, delete the folder. Saves are not touched.
 [list]
 [*]Trader screens and the chest/loot column have had little testing.
 [*]Belts and pouches show no numbers.
+[*]The column numbers come from the plain game's item tables. If another mod changes an item's stats or adds new items, the columns can show the old numbers, or nothing, for those items. Best charisma and best stealth still check the game's real totals.
 [*]A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
 [*]Best protection (F6) and balanced (F9) are not checked against the game's totals the way charisma and stealth are. Balanced uses a rougher rule for its charisma part.
 [*]Your outfit goal picks reset when you close the game.

@@ -31,14 +31,15 @@ function InventoryColumns:OnXsEvent(elementName, instanceId, eventName, args)
     elseif type(msg) == "string" and string.sub(msg, 1, 6) == "stats:" then
         -- The game's own totals. Auto equip holds its result against these: its own sums are a
         -- model, and the game has rules the model does not know (pieces it refuses, the cap of 30
-        -- on charisma, bonuses from perks). Sent as whole numbers, hundredths.
+        -- on charisma, bonuses from perks). Sent as whole numbers: charisma in hundredths, the
+        -- other three (fractions of one) in ten-thousandths.
         local got = {}
         local out = {}
         for _, name in ipairs({ "charisma", "con", "vib", "noi" }) do
             local ok, v = pcall(function() return player.soul:GetDerivedStat(name) end)
             if ok and type(v) == "number" then
-                got[name] = math.floor(v * 100 + 0.5)
-                out[#out + 1] = name .. "=" .. string.format("%.2f", v)
+                got[name] = math.floor(v * (name == "charisma" and 100 or 10000) + 0.5)
+                out[#out + 1] = name .. "=" .. string.format(name == "charisma" and "%.2f" or "%.4f", v)
             end
         end
         System.LogAlways("[InventoryColumns] game " .. string.sub(msg, 7) .. ": " .. table.concat(out, " "))
@@ -76,6 +77,12 @@ function InventoryColumns:Init()
     -- "put the old outfit back" path can be seen working. Type it in the console.
     pcall(function()
         System.AddCCommand("xs_test_restore", "InventoryColumns.Equip(101)", "Inventory Columns: test the put-back path")
+    end)
+    -- For bug reports and for the tests, no key: write every piece auto equip can choose from to
+    -- the log, one line each starting "dump ". With the inventory open, type it in the console.
+    -- tests/planner/fixture.mjs turns those lines into a test inventory.
+    pcall(function()
+        System.AddCCommand("xs_dump", "InventoryColumns.Equip(200)", "Inventory Columns: write the gear list to the log")
     end)
     System.LogAlways("[InventoryColumns] loaded")
 end

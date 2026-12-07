@@ -6,14 +6,11 @@ vanilla: as/ApseCharacter/scripts/frame_1/DoAction.as
 vanilla-sha256: 73a8dd30b1d5499a42d03a9c1f680ce66e03da30114316470d69b2ad1edfbd56
 vanilla-bytes: 22298
 vanilla-lines: 569
-result-sha256: e6656241333e3ed810dd71cf3b4ab598d89fe40342d61db9d1c5231322f53ccf
-result-bytes: 21838
-result-lines: 573
+result-sha256: a5738f28e07dca7c6619ee0a4367ac9873c79342732cab3e6d4c845c611e9ba5
+result-bytes: 21761
+result-lines: 570
 result-bom: no
 result-eol: lf
 ---
-@ -52,0 +52,4
-+}
-+function fc_xsOutfitNext()
-+{
-+   flash.external.ExternalInterface.call("onOutfitClicked",Enum.OUTFIT_NEXT);
+@ -53,0 +53,1
++/*XS_OURS:character/outfit.as*/
