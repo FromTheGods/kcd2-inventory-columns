@@ -5,10 +5,13 @@ repository and must never be. So these checks guard what CAN be checked without 
 
   1. files     only the kinds of file this repository is made of, only where they belong:
                an allow-list of folders, file types and file names; pictures must be pictures,
-               everything else must be plain UTF-8 text; no links, no submodules, nothing large
+               everything else must be plain UTF-8 text; no links, no submodules, nothing large;
+               our own ActionScript (src/ours/) holds nothing at its top level but functions and
+               variables with our names (Xs..., fc_xs..., g_Xs...)
   2. patches   every patch file is sound without the game file (hunks in order, inside the file,
                the line counts add up), aims at a file the build knows, and carries very little
-               of the game's own text
+               of the game's own text; the marker lines the patches add name exactly the files
+               tracked under src/ours/, each once
   3. versions  the version numbers that must agree, agree
   4. text      our XML is well formed, our Python compiles
   5. privacy   no personal folder paths or e-mail addresses in tracked text
@@ -59,7 +62,10 @@ FOLDERS = {
     "publish/": (".txt", ".md", ".jpg", ".jpeg", ".png", ".gif"),
     "src/lua/": (".lua",),
     "src/localization/": (".xml",),
-    "tests/": (".py",),
+    # our own ActionScript, spliced into the game's scripts by build.py (tools/scripts/splice.py)
+    "src/ours/": (".as",),
+    # .mjs: the Node tests of the auto equip code; .txt: their inventories, as "dump" log lines
+    "tests/": (".py", ".mjs", ".txt"),
     "tools/scripts/": (".py",),
 }
 PICTURES = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
@@ -271,6 +277,34 @@ def check_files(root, tracked):
                 problems.append(f"{name}: is not plain UTF-8 text (binary data, or text in another encoding)")
             elif any(len(line) > MAX_TEXT_LINE for line in text.splitlines()):
                 problems.append(f"{name}: has a line over {MAX_TEXT_LINE} characters; that is data, not writing")
+            elif rel.startswith(OURS):
+                problems += ours_problems(rel, text)
+    return problems
+
+
+OURS = "src/ours/"
+MAX_FOREIGN_SHOWN = 5
+
+
+def ours_problems(rel, text):
+    """Why a file under src/ours/ does not look like ours alone.
+
+    Everything of ours has a name of ours: functions Xs... and fc_xs..., variables g_Xs..., class
+    members Xs..., XS_... and X<Name>. A game function, or a loose statement, at the top level of
+    such a file is refused. This cannot tell whose words the lines inside a function are.
+    """
+    sp = load("splice")
+    problems = []
+    if "/*XS_OURS:" in text:
+        problems.append(f"{rel}: holds a marker line itself; a spliced file cannot splice another")
+    if "/*XS_DATA*/" in text and not sp.is_members(rel):
+        problems.append(f"{rel}: the XS_DATA line belongs in a class members file (*{sp.MEMBERS_END})")
+    foreign = sp.foreign_lines(rel, text)
+    for n, line in foreign[:MAX_FOREIGN_SHOWN]:
+        problems.append(f"{rel}:{n}: not one of ours by name ({show(line.strip())}). src/ours/ holds only "
+                        "our own functions and variables; lines inside a game function stay in patches/")
+    if len(foreign) > MAX_FOREIGN_SHOWN:
+        problems.append(f"{rel}: and {len(foreign) - MAX_FOREIGN_SHOWN} more such lines")
     return problems
 
 
@@ -330,8 +364,9 @@ def patch_surface(data, rel):
 
 def check_patches(root, tracked):
     problems = []
-    ap, mp = load("apply_patches"), load("make_patches")
+    ap, mp, sp = load("apply_patches"), load("make_patches"), load("splice")
     seen, game_lines, game_bytes, total = set(), 0, 0, 0
+    asked = {}   # src/ours file -> the patch lines that ask for it
     for rel in tracked.regular:
         if not rel.startswith("patches/") or not rel.endswith(".patch"):
             continue   # anything else under patches/ is the files check's business
@@ -354,6 +389,26 @@ def check_patches(root, tracked):
         removed = [ln for h in patch["hunks"] for ln in h["removed"]]
         game_lines += len(removed)
         game_bytes += sum(len(ln) for ln in removed)
+        for h in patch["hunks"]:
+            for k, ln in enumerate(h["added"]):
+                line = ln.decode("utf-8", errors="replace")
+                where = f"{rel}:{h['at'] + 1 + h['b'] + k}"
+                name = sp.marker_path(line)
+                if name is not None:
+                    asked.setdefault(name, []).append(where)
+                elif "XS_OURS" in line:
+                    problems.append(f"{where}: looks like a marker line for src/ours/ but is not one "
+                                    "(/*XS_OURS:<folder>/<file>.as*/ alone on its line)")
+    ours = {p[len(OURS):] for p in tracked.regular if p.startswith(OURS)}
+    for name, places in sorted(asked.items()):
+        if name not in ours:
+            problems.append(f"{places[0]}: the marker names {OURS}{show(name)}, which is not a tracked file "
+                            "(new file not added to git yet?)")
+        if len(places) > 1:
+            problems.append(f"{OURS}{show(name)} is asked for {len(places)} times ({', '.join(places)}); "
+                            "the build puts a file in once")
+    for name in sorted(ours - set(asked)):
+        problems.append(f"{OURS}{show(name)}: no patch adds a marker line for it, so it is never built in")
     for target in sorted(set(mp.MAPPING) - seen):
         problems.append(f"patches/{target}.patch is missing or unreadable (MAPPING in make_patches.py lists it)")
     if game_lines > MAX_GAME_LINES or game_bytes > MAX_GAME_BYTES:
