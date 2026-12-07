@@ -17,7 +17,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JAR = os.path.join(ROOT, "tools", "ffdec", "ffdec.jar")
 MOD_ID = "inventory_columns"
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 # The game version the screen files were taken from. The manifest tells the game to load the mod
 # only on this version (and its hotfix letters), so after a game update the mod is switched off
 # instead of putting stale screens over new ones. Change it only after rebuilding from new files.

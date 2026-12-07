@@ -25,6 +25,27 @@ function InventoryColumns:OnXsEvent(elementName, instanceId, eventName, args)
     elseif msg == "outfitnext" then
         -- the character panel owns the outfit buttons; ask it to press "next outfit"
         UIAction.CallFunction("ApseCharacter", -1, "XsOutfitNext")
+    elseif type(msg) == "string" and string.sub(msg, 1, 4) == "log:" then
+        -- auto equip writes what it planned and what the game refused, for bug reports
+        System.LogAlways("[InventoryColumns] " .. string.sub(msg, 5))
+    elseif type(msg) == "string" and string.sub(msg, 1, 6) == "stats:" then
+        -- The game's own totals. Auto equip holds its result against these: its own sums are a
+        -- model, and the game has rules the model does not know (pieces it refuses, the cap of 30
+        -- on charisma, bonuses from perks). Sent as whole numbers, hundredths.
+        local got = {}
+        local out = {}
+        for _, name in ipairs({ "charisma", "con", "vib", "noi" }) do
+            local ok, v = pcall(function() return player.soul:GetDerivedStat(name) end)
+            if ok and type(v) == "number" then
+                got[name] = math.floor(v * 100 + 0.5)
+                out[#out + 1] = name .. "=" .. string.format("%.2f", v)
+            end
+        end
+        System.LogAlways("[InventoryColumns] game " .. string.sub(msg, 7) .. ": " .. table.concat(out, " "))
+        if got.charisma and got.con and got.vib and got.noi then
+            local tag = string.sub(msg, 7, 11) == "after" and 2 or 1
+            UIAction.CallFunction(elementName, instanceId, "XsSetStats", tag, got.charisma, got.con, got.vib, got.noi)
+        end
     end
 end
 
@@ -51,6 +72,11 @@ function InventoryColumns:Init()
         local ok2, err2 = pcall(function() System.ExecuteCommand("bind " .. c[3] .. " " .. c[2]) end)
         System.LogAlways("[InventoryColumns] bind " .. c[3] .. " ok=" .. tostring(ok2) .. " " .. tostring(err2))
     end
+    -- For testing only, no key: run best charisma, then act as if the result were worse, so the
+    -- "put the old outfit back" path can be seen working. Type it in the console.
+    pcall(function()
+        System.AddCCommand("xs_test_restore", "InventoryColumns.Equip(101)", "Inventory Columns: test the put-back path")
+    end)
     System.LogAlways("[InventoryColumns] loaded")
 end
 

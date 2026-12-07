@@ -6,22 +6,23 @@ vanilla: as/ApseInventoryList/scripts/__Packages/ItemView.as
 vanilla-sha256: f4bf2bbe09c1d3b13257590d604ca9e234b1675156c7100de2fa8669c70d21ee
 vanilla-bytes: 11792
 vanilla-lines: 335
-result-sha256: 48503236e7c8f74def0de6270e405f8a2ecc287bbb9b232381d4318acb1883c5
-result-bytes: 14807
-result-lines: 459
+result-sha256: a1941d48ff3db0ae10177541168585f158979adf267c1b51455daee7199b4747
+result-bytes: 14985
+result-lines: 463
 result-bom: no
 result-eol: lf
 ---
-@ -22,0 +22,116
+@ -22,0 +22,120
 +   static var XS_COUNT = 7;
-+   static var XS_X = [746,826,906,986,1066,1146,1226];
++   static var XS_X = [766,842,918,994,1070,1146,1222];
 +   static var XS_NAME_WIDTH = 395;
-+   static var XS_EQUIP_X = 1312;
-+   static var XS_AMOUNT_X = 1402;
-+   static var XS_STAT_X = 1488;
-+   static var XS_HEALTH_X = 1578;
-+   static var XS_WEIGHT_X = 1670;
-+   static var XS_PRICE_X = 1790;
++   static var XS_EQUIP_X = 1310;
++   static var XS_AMOUNT_X = 1401;
++   static var XS_STAT_X = 1483;
++   static var XS_HEALTH_X = 1565;
++   static var XS_WEIGHT_X = 1661;
++   static var XS_PRICE_X = 1781;
++   static var XS_LINES = [728,804,880,956,1032,1108,1184,1260,1360,1442,1524,1606,1716];
 +   static var XS_T_X = 392;
 +   static var XS_T_NAME = 215;
 +   function XsNarrow()
@@ -67,14 +68,17 @@ result-eol: lf
 +   {
 +      if(!InventoryData.XsEnabled())
 +      {
++         _root.XsLines(false);
 +         this.XsHide(mc);
 +         return undefined;
 +      }
 +      if(this.XsNarrow())
 +      {
++         _root.XsLines(false);
 +         this.XsRowNarrow(mc,dataO);
 +         return undefined;
 +      }
++      _root.XsLines(true);
 +      _root.XsNoteFormat(mc.stat.tField);
 +      _root.XsInitOutfits();
 +      mc.outfitPresence._x = ItemView.XS_EQUIP_X;
@@ -129,19 +133,19 @@ result-eol: lf
 +         i = i + 1;
 +      }
 +   }
-@ -44,0 +160,1
+@ -44,0 +164,1
 +         this.XsHide(mc);
-@ -72,1 +189,1
+@ -72,1 +193,1
 -         _loc5_ = 700;
 +         _loc5_ = !InventoryData.XsEnabled() ? 700 : ItemView.XS_NAME_WIDTH;
-@ -95,0 +212,4
+@ -95,0 +216,4
 +         }
 +         if(this.XsNarrow() && InventoryData.XsEnabled() && _loc5_ > ItemView.XS_T_NAME)
 +         {
 +            _loc5_ = ItemView.XS_T_NAME;
-@ -134,0 +255,1
+@ -134,0 +259,1
 +         this.XsRow(mc,dataO);
-@ -326,0 +448,1
+@ -326,0 +452,1
 +         this.XsRecolor(mc);
-@ -333,0 +456,1
+@ -333,0 +460,1
 +         this.XsRecolor(mc);

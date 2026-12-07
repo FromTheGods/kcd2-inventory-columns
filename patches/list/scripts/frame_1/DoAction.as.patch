@@ -6,9 +6,9 @@ vanilla: as/ApseInventoryList/scripts/frame_1/DoAction.as
 vanilla-sha256: ecdbf1803442f0331b5457eb69b4372550486064808a4e45472620370a3ed1bf
 vanilla-bytes: 26141
 vanilla-lines: 688
-result-sha256: 5df5a6f6312d9e471eec2264005b68d4376d784848edf4a3bd595545288f7869
-result-bytes: 56064
-result-lines: 1939
+result-sha256: fe088310b387d4b78612b54645f9154434cecc574cafc26313735bfdd60c9aad
+result-bytes: 66181
+result-lines: 2375
 result-bom: no
 result-eol: lf
 ---
@@ -18,7 +18,7 @@ result-eol: lf
 +   g_XsClientId = clientId;
 @ -245,0 +247,1
 +   XsShowActions();
-@ -351,0 +354,1244
+@ -351,0 +354,1680
 +function XsSetHeaderState(sortId, selected)
 +{
 +   var _loc2_ = g_Content.sortContainer["sort" + Math.floor(sortId / 2)];
@@ -246,8 +246,11 @@ result-eol: lf
 +   {
 +      want[40] = b[40];
 +   }
-+   want[30] = b[30];
-+   if(b[30] != undefined)
++   if(!XsFeet(want[42]))
++   {
++      want[30] = b[30];
++   }
++   if(want[30] != undefined || XsFeet(want[42]))
 +   {
 +      want[43] = b[43];
 +   }
@@ -345,6 +348,36 @@ result-eol: lf
 +   }
 +   return w;
 +}
++function XsFeet(item)
++{
++   if(item == undefined || item.XSlot == 30 || item.XSlot == 43)
++   {
++      return false;
++   }
++   var c = InventoryItem.XsCover(item.XArch);
++   var i = 0;
++   while(i < c.length)
++   {
++      if(c[i] == 53 || c[i] == 59)
++      {
++         return true;
++      }
++      i = i + 2;
++   }
++   return false;
++}
++function XsFeetIn(w)
++{
++   var s;
++   for(s in w)
++   {
++      if(XsFeet(w[s]))
++      {
++         return true;
++      }
++   }
++   return false;
++}
 +function XsClear(w, slot)
 +{
 +   var clash = g_XsClash["s" + slot];
@@ -374,7 +407,7 @@ result-eol: lf
 +   {
 +      delete w[42];
 +   }
-+   if(w[30] == undefined)
++   if(w[30] == undefined && !XsFeetIn(w))
 +   {
 +      delete w[43];
 +   }
@@ -389,8 +422,27 @@ result-eol: lf
 +      return w;
 +   }
 +   XsClear(w,slot);
++   var s;
++   if(XsFeet(item))
++   {
++      delete w[30];
++   }
++   else if(slot == 30)
++   {
++      for(s in w)
++      {
++         if(XsFeet(w[s]))
++         {
++            delete w[s];
++         }
++      }
++   }
 +   w[slot] = item;
 +   var need = g_XsNeeds["s" + slot];
++   if(slot == 43 && XsFeetIn(w))
++   {
++      need = undefined;
++   }
 +   var list;
 +   var i;
 +   var best;
@@ -559,19 +611,69 @@ result-eol: lf
 +   }
 +   return plain.want;
 +}
++function XsLog(text)
++{
++   flash.external.ExternalInterface.call("onXsEvent","log:" + text,0);
++}
++function XsLogItem(item)
++{
++   if(item == undefined)
++   {
++      return "-";
++   }
++   return item.Name + " [cha " + XsN(item.X0,"?") + " con " + XsN(item.X1,"?") + " vis " + XsN(item.X2,"?") + " noi " + XsN(item.X3,"?") + " arch " + item.XArch + " q" + item.Quality + "]";
++}
++function XsLogPlan(job, list, plan)
++{
++   var now = {};
++   var i = 0;
++   var s;
++   while(i < list.length)
++   {
++      if(XsWorn(list[i]))
++      {
++         now[list[i].XSlot] = list[i];
++      }
++      i = i + 1;
++   }
++   XsLog("plan goal " + job.goal + " items " + list.length + " score now " + XsLook(now,job.goal) + " planned " + XsLook(plan,job.goal));
++   var slots = {};
++   for(s in now)
++   {
++      slots[s] = true;
++   }
++   for(s in plan)
++   {
++      slots[s] = true;
++   }
++   for(s in slots)
++   {
++      XsLog("slot " + s + (now[s] == plan[s] ? " keep " : " now ") + XsLogItem(now[s]) + (now[s] == plan[s] ? "" : " -> plan " + XsLogItem(plan[s])));
++   }
++}
 +function XsJobPlan(job, list)
 +{
-+   if(job.goal != 1 && job.goal != 2)
-+   {
-+      return XsPlan(list,job.goal);
-+   }
 +   var want = {};
 +   var s;
 +   var w;
-+   var i;
++   var i = 0;
++   var usable = [];
++   while(i < list.length)
++   {
++      if(job.banned == undefined || !job.banned[list[i].Id])
++      {
++         usable.push(list[i]);
++      }
++      i = i + 1;
++   }
++   if(job.goal != 1 && job.goal != 2)
++   {
++      return XsPlan(usable,job.goal);
++   }
 +   if(job.planIds == undefined)
 +   {
-+      w = XsPlanLook(list,job.goal);
++      w = XsPlanLook(usable,job.goal);
++      XsLogPlan(job,list,w);
 +      job.planIds = {};
 +      for(s in w)
 +      {
@@ -801,70 +903,195 @@ result-eol: lf
 +   }
 +   XsSetLabel(_loc1_,text);
 +}
++function XsWornIds()
++{
++   var list = XsCandidates();
++   var map = {};
++   var i = 0;
++   while(i < list.length)
++   {
++      if(XsWorn(list[i]))
++      {
++         map[list[i].Id] = list[i];
++      }
++      i = i + 1;
++   }
++   return map;
++}
++function XsEndJob(job, text)
++{
++   clearInterval(g_XsTimer);
++   g_XsJob = undefined;
++   XsSay(g_XsActNames[job.goal] + ": " + text);
++   XsLog("done goal " + job.goal + ": " + text + " [changed " + job.done + ", refused " + job.failed + ", steps " + job.steps + "]");
++}
++function XsMissing(job)
++{
++   var worn = XsWornIds();
++   var n = 0;
++   var id;
++   for(id in job.startWorn)
++   {
++      if(worn[id] == undefined)
++      {
++         n = n + 1;
++      }
++   }
++   return n;
++}
++function XsPushed(job, item)
++{
++   if(job.restoring || job.wornBefore == undefined)
++   {
++      return undefined;
++   }
++   var worn = XsWornIds();
++   var want = XsJobPlan(job,XsCandidates());
++   var id;
++   var v;
++   var ban;
++   if(job.pushes == undefined)
++   {
++      job.pushes = {};
++   }
++   for(id in job.wornBefore)
++   {
++      v = job.wornBefore[id];
++      if(worn[id] == undefined && v.Id != item.Id && want[v.XSlot] != undefined && want[v.XSlot].Id == v.Id)
++      {
++         if(!job.pushes[v.Id + ">" + item.Id])
++         {
++            job.pushes[item.Id + ">" + v.Id] = true;
++            XsLog("putting on " + item.Name + " took off " + v.Name + "; it will be put on again");
++         }
++         else
++         {
++            ban = XsScore(v,job.goal) > XsScore(item,job.goal) ? item : v;
++            job.banned[ban.Id] = true;
++            job.planIds = undefined;
++            XsLog(item.Name + " and " + v.Name + " take each other off; leaving out " + ban.Name + " and planning again");
++            return undefined;
++         }
++      }
++   }
++}
 +function XsEquipStep()
 +{
-+   var _loc2_ = g_XsJob;
-+   if(_loc2_ == undefined)
++   var job = g_XsJob;
++   if(job == undefined)
 +   {
 +      clearInterval(g_XsTimer);
 +      return undefined;
 +   }
-+   var _loc3_;
-+   if(_loc2_.pendingId != undefined)
++   var item;
++   if(job.pendingId != undefined)
 +   {
-+      _loc3_ = g_Data.GetByKey(_loc2_.pendingId);
-+      if(_loc2_.phase == 1)
++      item = g_Data.GetByKey(job.pendingId);
++      if(job.phase == 1)
 +      {
-+         _loc2_.phase = 2;
-+         _loc2_.pendingAt = getTimer();
-+         flash.external.ExternalInterface.call("onDoubleClicked",_loc2_.pendingId,g_XsClientId);
++         job.phase = 2;
++         job.pendingAt = getTimer();
++         flash.external.ExternalInterface.call("onDoubleClicked",job.pendingId,g_XsClientId);
 +         return undefined;
 +      }
-+      if(_loc3_ != undefined && XsWorn(_loc3_) == _loc2_.pendingWorn && getTimer() - _loc2_.pendingAt < 1500)
++      if(item != undefined && XsWorn(item) == job.pendingWorn && getTimer() - job.pendingAt < 1500)
 +      {
 +         return undefined;
 +      }
-+      if(_loc3_ != undefined && XsWorn(_loc3_) != _loc2_.pendingWorn)
++      if(item != undefined && XsWorn(item) != job.pendingWorn)
 +      {
-+         _loc2_.done += 1;
++         job.done += 1;
++         if(!job.pendingWorn)
++         {
++            XsPushed(job,item);
++         }
 +      }
-+      _loc2_.pendingId = undefined;
++      else if(item != undefined)
++      {
++         job.tried[item.Id] = XsTried(job,item.Id) + 1;
++         if(job.tried[item.Id] >= 2)
++         {
++            job.failed += 1;
++            XsLog("refused " + (!job.pendingWorn ? "on " : "off ") + XsLogItem(item) + " slot " + item.XSlot);
++            XsRefused(job,item);
++         }
++      }
++      job.pendingId = undefined;
++   }
++   if(job.outfit != g_CurrentOutfit)
++   {
++      XsEndJob(job,"stopped, outfit was switched");
++      return undefined;
 +   }
 +   if(!g_ActiveState)
 +   {
-+      if(_loc2_.idleAt == undefined)
++      if(job.idleAt == undefined)
 +      {
-+         _loc2_.idleAt = getTimer();
++         job.idleAt = getTimer();
 +      }
-+      if(getTimer() - _loc2_.idleAt < 20000)
++      if(job.restoring || getTimer() - job.idleAt < 20000)
 +      {
 +         return undefined;
 +      }
 +   }
 +   else
 +   {
-+      _loc2_.idleAt = undefined;
++      job.idleAt = undefined;
 +   }
-+   _loc2_.steps += 1;
-+   var _loc1_ = _loc2_.steps <= 60 && g_ActiveState && g_Mode == InvEnum.MODE_PLAYER ? XsNextAction(_loc2_) : undefined;
-+   if(_loc1_ == undefined)
++   if((job.goal == 1 || job.goal == 2) && !job.begun)
 +   {
-+      clearInterval(g_XsTimer);
-+      g_XsJob = undefined;
-+      XsSay(g_XsActNames[_loc2_.goal] + ": " + _loc2_.done + " changed" + (_loc2_.failed <= 0 ? "" : ", " + _loc2_.failed + " refused"));
++      if(getTimer() - job.createdAt < 300)
++      {
++         return undefined;
++      }
++      if(job.askedBefore == undefined)
++      {
++         job.askedBefore = getTimer();
++         flash.external.ExternalInterface.call("onXsEvent","stats:before goal " + job.goal,0);
++         return undefined;
++      }
++      if(job.before == undefined && getTimer() - job.askedBefore < 800)
++      {
++         return undefined;
++      }
++      job.begun = true;
++      XsNoteStart(job);
++      if(job.goal == 1 && job.before != undefined && job.before.cha >= 29.995)
++      {
++         XsEndJob(job,"already 30 (maximum)");
++         return undefined;
++      }
++   }
++   job.steps += 1;
++   var next = job.steps <= 60 && g_ActiveState && g_Mode == InvEnum.MODE_PLAYER ? XsNextAction(job) : undefined;
++   var missing;
++   if(next == undefined)
++   {
++      if(XsVerify(job))
++      {
++         return undefined;
++      }
++      if(job.restoring)
++      {
++         missing = XsMissing(job);
++         XsEndJob(job,missing <= 0 ? "kept yours, none better" : "could not put back " + missing + " pieces");
++      }
++      else
++      {
++         XsEndJob(job,job.done + " changed" + (job.failed <= 0 ? "" : ", " + job.failed + " refused"));
++      }
 +      return undefined;
 +   }
-+   if(XsTried(_loc2_,_loc1_.Id) == 1)
-+   {
-+      _loc2_.failed += 1;
-+   }
-+   _loc2_.tried[_loc1_.Id] = XsTried(_loc2_,_loc1_.Id) + 1;
-+   _loc2_.pendingId = _loc1_.Id;
-+   _loc2_.pendingWorn = XsWorn(_loc1_);
-+   _loc2_.pendingAt = getTimer();
-+   _loc2_.phase = 1;
-+   var _loc4_ = g_Data.FocusByKey(_loc1_.Id);
-+   XsSay(g_XsActNames[_loc2_.goal] + ": " + (!_loc2_.pendingWorn ? "on " : "off ") + _loc1_.Name + " [focus " + _loc4_ + ", try " + _loc2_.tried[_loc1_.Id] + "]");
++   job.endAt = undefined;
++   job.askedAfter = undefined;
++   job.after = undefined;
++   job.pendingId = next.Id;
++   job.pendingWorn = XsWorn(next);
++   job.wornBefore = job.pendingWorn || job.restoring ? undefined : XsWornIds();
++   job.pendingAt = getTimer();
++   job.phase = 1;
++   var focus = g_Data.FocusByKey(next.Id);
++   XsSay(g_XsActNames[job.goal] + ": " + (!job.pendingWorn ? "on " : "off ") + next.Name + " [focus " + focus + ", try " + (XsTried(job,next.Id) + 1) + "]");
 +}
 +function XsEquipGoal(goal, noWeapons)
 +{
@@ -872,7 +1099,7 @@ result-eol: lf
 +   {
 +      return undefined;
 +   }
-+   g_XsJob = {goal:goal,steps:0,tried:{},done:0,failed:0,phase:0,noWeapons:noWeapons == true};
++   g_XsJob = {goal:goal,steps:0,tried:{},done:0,failed:0,phase:0,noWeapons:noWeapons == true,banned:{},startWorn:{},createdAt:getTimer(),outfit:g_CurrentOutfit};
 +   if(g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_ARMOUR)
 +   {
 +      g_Data.SetFilter(InvEnum.FILTER_ALL,_root.UpdateTabButtons);
@@ -881,6 +1108,101 @@ result-eol: lf
 +   clearInterval(g_XsTimer);
 +   g_XsTimer = setInterval(XsEquipStep,120);
 +   Audio.Play(Audio.APSE_SORT);
++}
++function XsNoteStart(job)
++{
++   var list = XsCandidates();
++   var i = 0;
++   job.startIds = {};
++   job.startWorn = {};
++   while(i < list.length)
++   {
++      if(XsWorn(list[i]))
++      {
++         job.startIds[list[i].XSlot] = list[i].Id;
++         job.startWorn[list[i].Id] = true;
++      }
++      i = i + 1;
++   }
++}
++function XsRefused(job, item)
++{
++   if(job.restoring || job.pendingWorn)
++   {
++      return undefined;
++   }
++   job.banned[item.Id] = true;
++   job.planIds = undefined;
++   XsLog("the game refused " + item.Name + " twice; leaving it out and planning again");
++}
++function XsRealScore(goal, r)
++{
++   if(goal == 1)
++   {
++      return r.cha;
++   }
++   return 0 - ((r.con + 1) * 50 + (r.vib + 1) * 50 + r.noi * 100);
++}
++function XsVerify(job)
++{
++   if((job.goal != 1 && job.goal != 2) || job.restoring || job.before == undefined || job.done <= 0)
++   {
++      return false;
++   }
++   if(job.endAt == undefined)
++   {
++      job.endAt = getTimer();
++      return true;
++   }
++   if(getTimer() - job.endAt < 300)
++   {
++      return true;
++   }
++   if(job.askedAfter == undefined)
++   {
++      job.after = undefined;
++      job.askedAfter = getTimer();
++      flash.external.ExternalInterface.call("onXsEvent","stats:after goal " + job.goal,0);
++      return true;
++   }
++   if(job.after == undefined)
++   {
++      return getTimer() - job.askedAfter < 800;
++   }
++   var was = XsRealScore(job.goal,job.before);
++   var now = XsRealScore(job.goal,job.after);
++   XsLog("check goal " + job.goal + ": the game says before " + was + " after " + now);
++   if(now < was - 0.004 || job.forceWorse)
++   {
++      job.restoring = true;
++      job.planIds = job.startIds;
++      job.tried = {};
++      job.steps = 0;
++      job.idleAt = undefined;
++      XsLog("worse than before: putting the old outfit back");
++      return true;
++   }
++   return false;
++}
++function fc_xsSetStats(tag, cha, con, vib, noi)
++{
++   var r = {cha:Number(cha) / 100,con:Number(con) / 100,vib:Number(vib) / 100,noi:Number(noi) / 100};
++   var job = g_XsJob;
++   if(job == undefined)
++   {
++      return undefined;
++   }
++   if(Number(tag) == 2)
++   {
++      if(job.askedAfter != undefined)
++      {
++         job.after = r;
++      }
++   }
++   else if(job.askedBefore != undefined && !job.begun)
++   {
++      job.before = r;
++   }
 +}
 +function fc_xsSetPlayer(strength, agility)
 +{
@@ -892,6 +1214,18 @@ result-eol: lf
 +   if(Number(goal) == 9)
 +   {
 +      XsAllStart();
++      return undefined;
++   }
++   if(Number(goal) >= 100)
++   {
++      if(g_XsJob == undefined)
++      {
++         XsEquipGoal(Number(goal) - 100,false);
++         if(g_XsJob != undefined)
++         {
++            g_XsJob.forceWorse = true;
++         }
++      }
 +      return undefined;
 +   }
 +   XsEquipGoal(Number(goal),false);
@@ -1199,6 +1533,108 @@ result-eol: lf
 +   g_Content.bottomContainer.xsAll._visible = _loc2_;
 +   g_Content.bottomContainer.xsStatus._visible = _loc2_;
 +}
++function XsLines(wide)
++{
++   if(g_XsLinesWide === wide)
++   {
++      return undefined;
++   }
++   var box = g_Content.parentList.inside;
++   var c;
++   var i;
++   var j;
++   var k;
++   var t;
++   var first;
++   if(g_XsLineClips == undefined)
++   {
++      g_XsLineClips = [];
++      g_XsLineHome = [];
++      for(k in box)
++      {
++         c = box[k];
++         if(typeof c == "movieclip" && c._parent == box && c != box.content && Math.abs(c._y - 33) < 3 && c._x > 900)
++         {
++            g_XsLineClips.push(c);
++         }
++      }
++      if(g_XsLineClips.length == 0)
++      {
++         i = 5;
++         while(i <= 15)
++         {
++            c = box.getInstanceAtDepth(i - 16384);
++            if(c == undefined)
++            {
++               c = box.getInstanceAtDepth(i);
++            }
++            if(c != undefined && typeof c == "movieclip" && c._parent == box && c != box.content && Math.abs(c._y - 33) < 3 && c._x > 900)
++            {
++               g_XsLineClips.push(c);
++            }
++            i += 2;
++         }
++      }
++      i = 1;
++      while(i < g_XsLineClips.length)
++      {
++         j = i;
++         while(j > 0 && g_XsLineClips[j - 1]._x > g_XsLineClips[j]._x)
++         {
++            t = g_XsLineClips[j];
++            g_XsLineClips[j] = g_XsLineClips[j - 1];
++            g_XsLineClips[j - 1] = t;
++            j--;
++         }
++         i++;
++      }
++      i = 0;
++      while(i < g_XsLineClips.length)
++      {
++         g_XsLineHome.push(g_XsLineClips[i]._x);
++         i++;
++      }
++      first = g_XsLineClips[0];
++      i = 0;
++      while(first != undefined && g_XsLineClips.length < ItemView.XS_LINES.length && i < 20)
++      {
++         first.duplicateMovieClip("xsLine" + i,3000 + i);
++         c = box["xsLine" + i];
++         if(c != undefined)
++         {
++            c._y = first._y;
++            c._xscale = first._xscale;
++            c._yscale = first._yscale;
++            g_XsLineClips.push(c);
++         }
++         i++;
++      }
++   }
++   g_XsLinesWide = wide;
++   i = 0;
++   while(i < g_XsLineClips.length)
++   {
++      c = g_XsLineClips[i];
++      if(wide)
++      {
++         c._visible = i < ItemView.XS_LINES.length;
++         if(c._visible)
++         {
++            c._x = ItemView.XS_LINES[i];
++         }
++      }
++      else if(i < g_XsLineHome.length)
++      {
++         c._visible = true;
++         c._x = g_XsLineHome[i];
++      }
++      else
++      {
++         c._visible = false;
++      }
++      i++;
++   }
++}
 +function XsInitHeaders()
 +{
 +   XsInitActions();
@@ -1221,11 +1657,11 @@ result-eol: lf
 +      _loc2_.sortId = 16 + _loc3_ * 2;
 +      _loc2_.tooltip = g_XsTips[_loc3_];
 +      _loc2_.beginFill(0,0);
-+      _loc2_.moveTo(-42,-36);
-+      _loc2_.lineTo(42,-36);
-+      _loc2_.lineTo(42,40);
-+      _loc2_.lineTo(-42,40);
-+      _loc2_.lineTo(-42,-36);
++      _loc2_.moveTo(-38,-36);
++      _loc2_.lineTo(38,-36);
++      _loc2_.lineTo(38,40);
++      _loc2_.lineTo(-38,40);
++      _loc2_.lineTo(-38,-36);
 +      _loc2_.endFill();
 +      if(_loc3_ < 4)
 +      {
@@ -1263,11 +1699,11 @@ result-eol: lf
 +      _loc3_ = _loc3_ + 1;
 +   }
 +}
-@ -356,0 +1603,1
+@ -356,0 +2039,1
 +      XsSetHeaderState(oldSort,false);
-@ -359,0 +1607,1
+@ -359,0 +2043,1
 +   XsSetHeaderState(newSort,true);
-@ -395,0 +1644,1
+@ -395,0 +2080,1
 +   XsInitHeaders();
-@ -620,0 +1870,1
+@ -620,0 +2306,1
 +   XsPlaceOutfits();

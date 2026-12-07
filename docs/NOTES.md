@@ -189,6 +189,71 @@ four digit numbers touched the outfit shield, the quality mark after the name, a
 The spacing was checked on a low-level character, whose numbers are small; it is worked out for three
 digits per column but has not been seen with them.
 
+## Column lines and even spacing (build 0.11.0)
+
+The faint vertical lines in the list are six unnamed copies of one clip inside
+`parentList.inside`, placed for the game's own six columns (x = 1000, 1140.6, 1282, 1423, 1564,
+1705; each is the left edge of a 141-wide cell). With seven more columns they cut through the
+numbers and the outfit shields, and the new columns had no lines at all.
+
+`XsLines(wide)` in the list script finds those clips (by position; they have no names), makes
+seven more with `duplicateMovieClip`, and puts one at the left edge of every column
+(`ItemView.XS_LINES`). With the columns switched off it would put the six back where the game
+had them and hide the rest, but in this screen the columns are always on (traders use the same
+wide list with all seven columns), so that path has not been seen running. `ItemView.XsRow`
+calls it; it does nothing when the state has not changed.
+
+Cells, left edge to left edge: seven new columns of 76 from 728 to 1260, outfit 100, amount 82,
+main stat 82, condition 82, weight 110, price 130 (ends 1846). The numbers and header icons sit
+at the cell centres (`XS_X` and the other `XS_..._X`). A header icon's click area is 76 wide to
+match. Seen in game on a low-level character only.
+
+## Auto equip checks the game's own numbers (build 0.11.0)
+
+The outfit sums in `XsLook` are a model. On a level 18 tester's save the model said a new
+charisma outfit was better (24.98 against 24.02) while the game's own number went from 30.00 to
+29.41. Two things the model does not know: the game stops charisma at 30, and the total holds
+more than clothes.
+
+So for the charisma and stealth goals the job now asks the script for the game's totals before
+and after. `player.soul:GetDerivedStat` answers for `"charisma"` (0 to 30), and for `"con"`,
+`"vib"` and `"noi"` as fractions; the panel shows `(con + 1) * 50`, `(vib + 1) * 50` and
+`noi * 100`. The script sends them to the screen as whole hundredths (`XsSetStats`).
+
+- Charisma already 29.995 or more: nothing is changed, the status line says "already 30
+  (maximum)".
+- After the last piece, the job waits 300 ms, asks again and compares (`XsVerify`,
+  `XsRealScore`). Worse than before: it puts back exactly what was worn at the start
+  (`job.startIds`) and says "kept yours, none better".
+- A piece the game refuses twice is left out and the plan is made again (`XsRefused`). A first
+  try often fails and the second works; only two failures count as "refused".
+- When putting a piece on makes the game take off another piece the plan also wanted, the mod
+  notes it and puts the second one on again (`XsPushed`). Often that is all: leg armour going on
+  drops the spurs, which then go back on top. If the second piece then takes the first one off,
+  the two cannot be worn together and the mod's tables did not know; the one that scores lower
+  for the goal is left out and the plan is made again. This works for all four goals.
+- Leg armour "with feet" (archetype `LegsPlateProtsLongFull_withFeet`, covers the boot body
+  parts 53 and 59) takes the place of shoes and boots and carries spurs. The planner knows this
+  (`XsFeet`, `XsFeetIn`). Tried and dropped: "two pieces clash when they cover the same body part
+  at the same layer". A mail hood and a hauberk share shoulder parts at one layer and the game
+  wears both, so that is not the game's rule.
+- The put-back is checked too: if a piece the player wore at the start is still off at the end,
+  the status line says "could not put back N pieces" instead of claiming it kept the outfit.
+  While putting back, a closed or unfocused inventory makes the job wait, not give up.
+- The job stops if the outfit is switched under it.
+- No answer from the script within 800 ms: the job runs as it did before, without the check.
+
+Every run writes lines starting `[InventoryColumns]` to `kcd.log`: the totals before, the plan
+slot by slot with each piece's numbers, refusals, the totals after, the verdict. A tester's
+`kcd.log` is the first thing to ask for.
+
+Console command `xs_test_restore` (no key) runs best charisma and then acts as if the result
+were worse, to see the put-back path work. Seen working on the tester's save: every number came
+back exactly.
+
+Still a model, not checked: best protection and balanced. They have no single game number to
+hold against.
+
 ## Traps
 
 - Only import scripts that round-trip cleanly. `InvEnum.as` and `TextExtension.as` decompile to

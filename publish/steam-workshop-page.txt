@@ -10,7 +10,7 @@ Inventory Columns and Auto Equip
 
 ===== FOLDER TO UPLOAD =====
 dist\workshop\inventory_columns   (the folder that holds mod.manifest; same files as the
-0.10.0 zip on Nexus, without the readme)
+0.11.0 zip on Nexus, without the readme)
 
 
 ===== COVER IMAGE (must be under 1 MB) =====
@@ -44,6 +44,7 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*][b]F8[/b] best stealth (quiet, dark, covered; no helmet, mail or plate)
 [*][b]F9[/b] balanced
 [*][b]F10[/b] fills all three outfits at once, each with the goal shown beside its shield in the bottom bar
+[*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
 [/list]
@@ -80,7 +81,7 @@ Not on Steam? The same mod is on Nexus Mods for PC Game Pass, Epic and GOG: http
 [*]Trader screens and the chest/loot column have had little testing.
 [*]Belts and pouches show no numbers.
 [*]A few numbers can be off by one compared with the item panel. The top quality tier uses an estimate.
-[*]Balanced (F9) uses a rougher rule for its charisma part.
+[*]Best protection (F6) and balanced (F9) are not checked against the game's totals the way charisma and stealth are. Balanced uses a rougher rule for its charisma part.
 [*]Your outfit goal picks reset when you close the game.
 [/list]
 
@@ -92,10 +93,11 @@ Not on Steam? The same mod is on Nexus Mods for PC Game Pass, Epic and GOG: http
 [/list]
 
 [h2]Found a problem?[/h2]
-Post it in the comments with your game version and a screenshot. If the mod does not show up at all, check for a mod_order.txt first.
+Post it in the comments with your game version and a screenshot. For auto equip problems, the mod writes what it planned to kcd.log in the game folder. If the mod does not show up at all, check for a mod_order.txt first.
 
 
-===== CHANGE NOTE (first upload) =====
+===== CHANGE NOTES =====
+0.11.0 - Tidier list: a dividing line for every column, even spacing, shields centred. Best charisma and best stealth now check the game's own totals and put your old outfit back if the new one is not better.
 0.10.0 - First version on the Workshop. Built for game version 1.5.6.
 
 
