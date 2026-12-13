@@ -21,7 +21,7 @@ function dump(game) {
   return lines.map((line, i) => `<12:00:${String(i % 60).padStart(2, '0')}> [InventoryColumns] ${line}`).join('\r\n');
 }
 
-const tables = (fx) => ({ outfit: fx.outfit, str: fx.str, agi: fx.agi, imp: fx.imp, arch: fx.arch });
+const tables = (fx) => ({ outfit: fx.outfit, str: fx.str, agi: fx.agi, imp: fx.imp, part: fx.part, arch: fx.arch });
 const byId = (fx) => [...fx.items].sort((a, b) => (a.id < b.id ? -1 : 1));
 
 for (const fx of [small, large]) {

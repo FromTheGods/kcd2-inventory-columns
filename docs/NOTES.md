@@ -82,9 +82,10 @@ bottom bar fills all three outfits, each with the goal picked beside its shield.
 - **Which slot an item takes** comes from the table (`tools/scripts/gen_stats.py`, see its header).
   Under-layers go on first: a helmet needs a padded coif, mail, plate and sleeves need a gambeson,
   leg armour needs padded hose, spurs need boots, a cap needs the padded coif slot empty.
-- **Protection and balanced** add up scores, so every slot gets its best piece.
-  **Charisma and stealth** score the whole outfit by what shows on each body part (see "How the
-  game adds up an outfit"). Stealth never wears helmet, mail, plate, sleeves, leg armour or spurs.
+- **All four goals** score the whole outfit. Charisma and stealth by what shows on each body part
+  (see "How the game adds up an outfit"); protection by every layer's defence, counted by how much
+  of each body part a piece covers (see "How the game adds up defence"); balanced mixes the two.
+  Stealth never wears helmet, mail, plate, sleeves, leg armour or spurs.
 - **Weapons** (protection and balanced, not in "Set all 3"): best one-hander plus best shield, or a
   longsword if its best damage type beats the one-hander by 20%. The game answers a weapon
   double-click with its own slot chooser; the job waits up to 20 s for the player to press E.
@@ -136,8 +137,8 @@ scores a whole outfit this way, and `XsPlanLook` climbs to the best one: it trie
 (the six best per slot) and "nothing" in each slot, keeps a change only if the whole outfit scores
 better, and runs from two starts (empty, and padded layers on) so armour that needs an under-layer
 gets a fair try. The plan is worked out once per job (`XsJobPlan`) because it costs a moment.
-Protection and balanced still add up per-piece scores (`XsPlan`). Balanced's charisma part is
-therefore still the old rough rule.
+Since 2026-12-13 protection and balanced go through the same climb (before, they added up
+per-piece scores in `XsPlan`, now gone).
 
 Not known: what the game does when two pieces sit on the same layer over one subpart (two rings),
 and how the panel rounds charisma (several readings look rounded up, two do not).
@@ -258,11 +259,13 @@ point on the panel, so a small stealth loss went unseen).
 
 Added 2026-12-07, after a review of the 0.11.0 code and the first tests without the game:
 
-- Legs and footwear are one choice for protection and balanced (`XsPlan`). A leg piece with
-  feet has to beat the best plain legs and the best shoes together; before, the leg group was
-  picked first and the shoes were lost without being counted. The feet rule goes by what a
+- Legs and footwear are one choice for protection and balanced (then in `XsPlan`). A leg piece
+  with feet has to beat the best plain legs and the best shoes together; before, the leg group
+  was picked first and the shoes were lost without being counted. The feet rule goes by what a
   piece covers, so it also holds for the five hose-slot pieces with feet (archetype 106); that
-  one was not tried in game.
+  one was not tried in game. Since 2026-12-13 the climb does this: one move that puts footwear
+  on also puts the best plain piece back where a piece with feet came off, and one that swaps a
+  piece with feet for a plain one also tries the best footwear with it (`XsTry`, `XsFill`).
 - Charisma and stealth: when the plan is not better than what is worn, by the mod's own sum,
   nothing is changed (`XsPlanLook`). Before, an equal plan could swap pieces for no gain.
 - A piece put on three times in one run keeps coming off some way the two-piece rule does not
@@ -312,8 +315,71 @@ rows those pieces use (`src/ours/list/dump.as`). The tests read that format
 runs through them. A real dump is the game's data and is never committed. Run in the game on
 2026-12-07: 33 pieces and their cover rows came out as the tests expect.
 
-Still a model, not checked: best protection and balanced. They have no single game number to
-hold against.
+Still a model, not checked against the game while it runs: best protection and balanced. The
+script has no call for the panel's armour rows (see "How the game adds up defence").
+
+## How the game adds up defence (2026-12-13)
+
+Best protection kept half plate legs and boots over Milanese plate leg armour on Anthony's save
+(Steam copy, mod 0.11.1). On paper the half plate was a hair better: 88/63/24 against 87/63/22,
+and boots on top. The old sum added up each piece's own numbers, so it kept them. Putting the
+Milanese on by hand took the character panel's **legs row from 118/102/54 to 200/163/74**.
+
+What the game's tables say about the pieces (`armor_archetype2body_subpart.xml`):
+
+- Half plate legs (archetype 56) cover all eight leg subparts (thighs and shins, front and
+  back), no feet. They were first taken for thighs only; they are not.
+- Milanese plate leg armour (58) covers the same eight and both feet (53, 59).
+- Noble boots (99) cover two shin subparts and both feet. Padded chausses (47): the eight leg
+  subparts. Knight's spurs (81): the spur subpart (61) only.
+
+The rule that fits both readings, to within 2 points on every number:
+
+- **Every layer counts.** The padded chausses under the plates add their defence in.
+- **The row adds up equipment parts.** Each subpart belongs to one equipment part
+  (`body_subpart.xml`, `equipment_part_id`: head, neck, torso, waist, arms, hands, legs, feet).
+  A part's defence is the defence of every piece on its subparts, averaged over the part. The
+  legs row is the legs part plus the feet part, so the two feet subparts count as much as the
+  eight leg subparts. A piece that covers all of one part adds its numbers once; the Milanese,
+  all of the legs and all of the feet, adds them twice; the boots a quarter of the legs and all
+  of the feet, 1.25 times.
+- Worked out: chausses 27/36/29 (table value at their quality; not read in the panel), half
+  plate 88/63/24, boots 1/3/1 x 1.25 gives 116/103/54, read 118/102/54. Chausses and the
+  Milanese twice gives 201/162/73, read 200/163/74.
+- Ruled out by the readings: the old sum of the pieces' numbers (no real change), one average
+  over the whole leg area with layers stacked (at most 109 for the Milanese), only the outermost
+  piece counting, and the weakest subpart counting (87).
+
+Assumed, not measured. One pair of readings, of the legs row only, cannot settle these:
+
+- Inside a part, subparts are weighted by importance (every leg and foot subpart weighs 1, so the
+  readings cannot tell).
+- Subparts that only a decoration layer reaches (layer order 8 or 9) count for no part: the spur
+  subpart 61 and the necklace subpart 23. With the spur subpart in the feet, the feet would be
+  worth half and the Milanese reading would be about 157.
+- The other rows split the same way: head plus neck, torso plus waist, arms plus hands. That
+  makes gloves (three hand subparts) count as much as all the arm armour. Worth a reading: take
+  gloves off and on and watch the arms row.
+- Stab, slash and blunt each follow the same rule (all three fit), and count the same.
+
+In the mod: `gen_stats.py` writes a third table, `XS_PART` (subpart to equipment part, for the
+subparts that count for defence). `InventoryItem.XsGuard(archetype)` turns it into one number per
+archetype: how many parts' worth it covers (1 for half plate legs, 2 for the Milanese).
+`XsLook` adds up stab + slash + blunt x that number for every piece worn, hidden or not. For
+protection that sum is the score (the sum of the four rows); charisma is a tie-break.
+**Balanced** keeps the old weights carried over to whole-outfit numbers: a third of the defence,
+24 x charisma (stopped at 30, as the game does), less 2 x noise. On a full plate outfit that is
+roughly 580 for defence, 360 for charisma and 120 for noise.
+
+Not done: an after-check against the game for protection, like the one for charisma and stealth.
+The rows are worked out inside the game and sent to the character screen
+(`ApseCharacter.gfx`, `fc_setArmorStats` and `fc_updateArmorStats`, rows head, body, hands and
+legs), not to the script, and `GetDerivedStat` has no name for them that we know of. Reading them
+would mean the character screen passing them on through a new event and the script listening on
+that screen. Not tried: it needs the game.
+
+Owed in game: F6 on Anthony's save should put the Milanese on and read about 200/163/74 on the
+legs row. Readings for the assumptions above would come with it.
 
 ## Our code in files of its own, and tests without the game (2026-12-06)
 
@@ -322,7 +388,7 @@ they could only be read as 1,700 `+` lines of a patch. They are now plain files:
 
 | File under `src/ours/` | What is in it |
 |---|---|
-| `list/planner.as` | which pieces make the best outfit: `XsScore`, `XsPlan`, `XsLook`, `XsClimb`, `XsPlanLook`, the weapon choice, `g_XsClash`, `g_XsNeeds` |
+| `list/planner.as` | which pieces make the best outfit: `XsLook`, `XsScore`, `XsTry`, `XsFill`, `XsClimb`, `XsPlanLook`, the weapon choice, `g_XsClash`, `g_XsNeeds` |
 | `list/job.as` | the equip job (`XsEquipStep` and what it calls), the check against the game's totals, the put-back, the log, `fc_xs...`, "Set all 3" |
 | `list/dump.as` | the `xs_dump` console command |
 | `list/chrome.as` | header icons and sort marks, the auto equip buttons, outfit pickers, status line, column lines |
@@ -359,7 +425,9 @@ a new piece stays on; two pieces that take each other off, and three that knock 
 in a ring; the step limit; leg armour and hose with feet, boots and spurs; weapons asked for
 once; a slow game; a script that never answers; an outfit switched mid-job; "Set all 3";
 `xs_dump`; the planner's own tables (`g_XsClash`, `g_XsNeeds`) on 200 random inventories; its
-sum against the rules measured above.
+sum against the rules measured above, defence included; leg plates with feet against plain plates
+and boots of slightly higher numbers (the case of 2026-12-13); and that no other choice of hose,
+leg armour, footwear and spurs beats the protection and balanced plans.
 
 The inventories the tests run on (`tests/planner/fixtures/`) are **made up**: names, numbers,
 the body's subparts, what each kind of clothing covers. Nothing in them is the game's. Real

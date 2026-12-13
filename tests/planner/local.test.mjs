@@ -44,6 +44,9 @@ for (const fx of localDumps()) {
     const mine = tables(fx);
     // the game hands the importances out in no fixed order; compare them as a set
     assert.deepEqual(mine.XS_IMP.split(',').sort(), /XS_IMP = "(.*)";/.exec(text)[1].split(',').sort());
+    if (mine.XS_PART !== '') {
+      assert.deepEqual(mine.XS_PART.split(',').sort(), /XS_PART = "(.*)";/.exec(text)[1].split(',').sort());
+    }
     for (const row of mine.XS_ARCH.split(';')) {
       const [id, cover] = row.split(':');
       assert.equal(cover, arch[id], `archetype ${id}`);
@@ -103,11 +106,11 @@ for (const fx of localDumps()) {
       compared++;
       const worn = game.worn();
       const real = game.totals();
-      let def = 0;
-      const none = (v) => (v <= -99990 ? 0 : v);
-      for (const it of worn) def += none(it.X4) + none(it.X5) + none(it.X6);
+      const def = game.defence();
       const charisma = game.g.XsLook(wornBySlot(game), 1) - def * 0.00001 - worn.length * 0.000001;
       assert.ok(Math.abs(charisma - real.charisma) < 1e-9, `seed ${seed}: ${charisma} and ${real.charisma}`);
+      const guard = game.g.XsLook(wornBySlot(game), 0) - real.charisma * 0.001 - worn.length * 0.000001;
+      assert.ok(Math.abs(guard - def) < 1e-6, `seed ${seed}: defence ${guard} and ${def}`);
     }
     assert.ok(compared > 0);
   });

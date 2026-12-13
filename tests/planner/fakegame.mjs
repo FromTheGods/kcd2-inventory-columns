@@ -310,6 +310,28 @@ export class Game {
   }
 
   /**
+   * Defence, added up the way docs/NOTES.md says the panel's armour rows are ("How the game adds
+   * up defence"): on every subpart that counts, the stab, slash and blunt of every worn piece
+   * that covers it, all layers; each equipment part is the importance-weighted mean of its
+   * subparts; the rows, and so this total, add the parts up. Written here on its own.
+   */
+  defence(outfit = this.outfit) {
+    const { imp, part } = this.fixture;
+    const num = (v) => (v === undefined || v <= -99990 ? 0 : v);
+    const onPart = {}, weightOf = {};
+    for (const [s, p] of Object.entries(part)) weightOf[p] = (weightOf[p] || 0) + imp[s];
+    for (const it of this.worn(outfit)) {
+      if (it.XKind !== 'A') continue;
+      const d = num(it.X4) + num(it.X5) + num(it.X6);
+      for (const [s] of this.cover(it)) {
+        const p = part[s];
+        if (p !== undefined) onPart[p] = (onPart[p] || 0) + imp[s] * d;
+      }
+    }
+    return Object.keys(onPart).reduce((sum, p) => sum + onPart[p] / weightOf[p], 0);
+  }
+
+  /**
    * The totals the player panel would show, added up the way docs/NOTES.md measured it ("How the
    * game adds up an outfit"), then bent by options.totals. Written here on its own, not taken
    * from the mod, so the two can disagree.

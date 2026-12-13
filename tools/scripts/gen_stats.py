@@ -16,6 +16,11 @@ It also writes two small tables the outfit goals need (see README, "How the game
     XS_ARCH  "archetype:subpart.layerorder,subpart.layerorder;..."  (armor_archetype2body_subpart.xml,
              with body_layer.xml's layer_order; only human subparts that have an importance)
     XS_IMP   "subpart:importance,..."  (body_subpart.xml, body parts 1 to 6 = the human body)
+    XS_PART  "subpart:equipment part,..."  (body_subpart.xml's equipment_part_id: head, torso, arms,
+             hands, legs, feet, neck, waist), for the subparts that count for defence: those in
+             XS_IMP that some archetype covers on a layer under the decoration layers (layer order
+             8 and 9). That leaves out the necklace and spur subparts. See docs/NOTES.md, "How the
+             game adds up defence".
 Empty field = the item has no such number.
 
 The slot comes from a chain of tables: the item's Clothing name -> CharacterComponent.xml
@@ -88,6 +93,9 @@ class Slots:
             pair = (layer_type.get(el.attrib["body_layer_id"]), part.get(el.attrib["body_subpart_id"]))
             counts = self.arch_pairs.setdefault(el.attrib["armor_archetype_id"], {})
             counts[pair] = counts.get(pair, 0) + 1
+        # the subparts that count for defence, and the equipment part each is in
+        reach = {s for pairs in self.cover.values() for s, o in pairs if o < 8}
+        self.part = OrderedDict((s, part[s]) for s in self.importance if s in reach)
         # Clothing name -> (ArmorType, ArmorArchetypeId), inherited down the tree
         self.clothing = {}
         stack = [(None, None)]
@@ -205,12 +213,14 @@ def main():
         f.write('   static var XS_ARCH = "' + ";".join(
             a + ":" + ",".join(f"{s}.{o}" for s, o in pairs) for a, pairs in slots.cover.items()) + '";\n')
         f.write('   static var XS_IMP = "' + ",".join(f"{s}:{num(i)}" for s, i in slots.importance.items()) + '";\n')
+        f.write('   static var XS_PART = "' + ",".join(f"{s}:{p}" for s, p in slots.part.items()) + '";\n')
     dup = {k: v for k, v in rows.items() if len(v) > 1}
     summary = (f"item rows read: {total}\nunique keys: {len(rows)}\nrows written: {len(flat)}\n"
                f"keys with more than one stat set: {len(dup)}\nchunks: {len(chunks)}\n"
                f"snippet bytes: {os.path.getsize(out)}\n")
     summary += (f"archetypes with cover: {len(slots.cover)}, human subparts that count: {len(slots.importance)}, "
-                f"importance total: {num(sum(slots.importance.values()))}\n")
+                f"importance total: {num(sum(slots.importance.values()))}, "
+                f"subparts that count for defence: {len(slots.part)}\n")
     summary += "items per slot: " + ", ".join(f"{k} {v}" for k, v in sorted(slot_count.items())) + "\n"
     print(summary, end="")
     if report:

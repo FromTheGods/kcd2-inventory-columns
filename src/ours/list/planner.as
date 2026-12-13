@@ -1,38 +1,13 @@
 // Auto equip, the planner: which pieces make the best outfit for a goal.
 // Goals: 0 protection, 1 charisma, 2 stealth, 3 balanced. Reads the list's rows, changes nothing.
 // Spliced into the inventory list's main script by build.py (see tools/scripts/splice.py).
+// One piece on its own, scored as an outfit of that piece alone. Used where two pieces have to
+// be weighed against each other (XsPushed in job.as).
 function XsScore(item, goal)
 {
-   var _loc6_ = -99990;
-   var _loc5_ = (item.X4 <= _loc6_ ? 0 : item.X4) + (item.X5 <= _loc6_ ? 0 : item.X5) + (item.X6 <= _loc6_ ? 0 : item.X6);
-   var _loc4_ = item.X0 <= _loc6_ ? 0 : item.X0;
-   var _loc3_ = item.X3 <= _loc6_ ? 0 : item.X3;
-   var _loc2_;
-   if(goal == 0)
-   {
-      _loc2_ = 1 + _loc5_ + _loc4_ * 0.01;
-   }
-   else if(goal == 1)
-   {
-      _loc2_ = 1 + _loc4_ + _loc5_ * 0.001;
-   }
-   else if(goal == 2)
-   {
-      _loc2_ = 301 - (_loc3_ + (item.X2 <= _loc6_ ? 50 : item.X2) + (item.X1 <= _loc6_ ? 50 : item.X1));
-   }
-   else
-   {
-      _loc2_ = 1 + _loc5_ / 3 + _loc4_ * 2 - _loc3_ * 0.5;
-      if(_loc2_ < 0.5)
-      {
-         _loc2_ = 0.5;
-      }
-   }
-   if(XsWorn(item))
-   {
-      _loc2_ += 0.0001;
-   }
-   return _loc2_;
+   var one = {};
+   one[item.XSlot] = item;
+   return XsLook(one,goal);
 }
 function XsWorn(item)
 {
@@ -81,152 +56,6 @@ function XsCandidates()
    g_Data.Childrens.Call(_loc2_);
    return list;
 }
-function XsBest(list, goal, slot, noFeet)
-{
-   var _loc5_;
-   var _loc4_ = 0;
-   var _loc2_ = 0;
-   var _loc1_;
-   var _loc3_;
-   while(_loc2_ < list.length)
-   {
-      _loc1_ = list[_loc2_];
-      if(_loc1_.XSlot == slot && XsUsable(_loc1_) && !(noFeet && XsFeet(_loc1_)))
-      {
-         _loc3_ = XsScore(_loc1_,goal);
-         if(_loc3_ > _loc4_)
-         {
-            _loc4_ = _loc3_;
-            _loc5_ = _loc1_;
-         }
-      }
-      _loc2_ = _loc2_ + 1;
-   }
-   return _loc5_;
-}
-function XsVal(item, goal)
-{
-   return item != undefined ? XsScore(item,goal) : 0;
-}
-function XsPlan(list, goal)
-{
-   var want = {};
-   var b = {};
-   var _loc4_ = [7,8,18,19,22,23,30,31,32,33,34,35,36,37,38,39,40,41,42,43];
-   var _loc3_ = 0;
-   while(_loc3_ < _loc4_.length)
-   {
-      b[_loc4_[_loc3_]] = XsBest(list,goal,_loc4_[_loc3_]);
-      _loc3_ = _loc3_ + 1;
-   }
-   if(goal == 2)
-   {
-      b[34] = undefined;
-      b[37] = undefined;
-      b[38] = undefined;
-      b[39] = undefined;
-      b[42] = undefined;
-      b[43] = undefined;
-   }
-   var _loc7_ = XsVal(b[32],goal) + XsVal(b[34],goal);
-   var _loc6_ = XsVal(b[31],goal) + XsVal(b[33],goal);
-   var _loc5_ = XsVal(b[33],goal);
-   if(_loc7_ >= _loc6_ && _loc7_ >= _loc5_ && b[32] != undefined)
-   {
-      want[32] = b[32];
-      want[34] = b[34];
-   }
-   else if(_loc6_ >= _loc5_)
-   {
-      want[31] = b[31];
-      want[33] = b[33];
-   }
-   else
-   {
-      want[33] = b[33];
-   }
-   var _loc9_ = XsVal(b[36],goal) + XsVal(b[37],goal) + XsVal(b[38],goal) + XsVal(b[39],goal);
-   if(b[36] != undefined && _loc9_ >= XsVal(b[35],goal))
-   {
-      want[36] = b[36];
-      want[37] = b[37];
-      want[38] = b[38];
-      want[39] = b[39];
-   }
-   else
-   {
-      want[35] = b[35];
-   }
-   // Legs and footwear are one choice: a leg piece that comes with feet takes the place of
-   // shoes, so it has to beat the best plain legs and the best shoes together. Spurs go on
-   // shoes or on such a leg piece. On a tie the padded legs with leg armour win, then the
-   // piece without feet.
-   var legs = [];
-   var plain42 = XsBest(list,goal,42,true);
-   var plain40 = XsBest(list,goal,40,true);
-   if(goal == 2)
-   {
-      plain42 = undefined;
-   }
-   if(b[41] != undefined)
-   {
-      legs.push({s41:b[41],s42:plain42});
-      if(b[42] != plain42)
-      {
-         legs.push({s41:b[41],s42:b[42]});
-      }
-   }
-   legs.push({s40:plain40});
-   if(b[40] != plain40)
-   {
-      legs.push({s40:b[40]});
-   }
-   var legBest;
-   var legScore = -1;
-   var legFeet;
-   var legNow;
-   var legOne;
-   var legI = 0;
-   while(legI < legs.length)
-   {
-      legOne = legs[legI];
-      legFeet = XsFeet(legOne.s40) || XsFeet(legOne.s41) || XsFeet(legOne.s42);
-      legNow = XsVal(legOne.s40,goal) + XsVal(legOne.s41,goal) + XsVal(legOne.s42,goal);
-      if(!legFeet)
-      {
-         legNow += XsVal(b[30],goal);
-      }
-      if(legFeet || b[30] != undefined)
-      {
-         legNow += XsVal(b[43],goal);
-      }
-      if(legNow > legScore)
-      {
-         legScore = legNow;
-         legBest = legOne;
-         legBest.feet = legFeet;
-      }
-      legI = legI + 1;
-   }
-   want[40] = legBest.s40;
-   want[41] = legBest.s41;
-   want[42] = legBest.s42;
-   if(!legBest.feet)
-   {
-      want[30] = b[30];
-   }
-   if(legBest.feet || want[30] != undefined)
-   {
-      want[43] = b[43];
-   }
-   want[7] = b[7];
-   want[8] = b[8];
-   want[18] = b[18];
-   want[19] = b[19];
-   want[22] = b[22];
-   want[23] = b[23];
-   return want;
-}
 var g_XsClash = {s31:[32],s32:[31,33],s33:[32,34],s34:[33],s35:[36],s36:[35],s40:[41],s41:[40]};
 var g_XsNeeds = {s34:32,s37:36,s38:36,s39:36,s42:41,s43:30};
 function XsN(v, missing)
@@ -237,6 +66,8 @@ function XsN(v, missing)
    }
    return v;
 }
+// A whole outfit, scored for a goal the way the game adds it up (docs/NOTES.md, "How the game
+// adds up an outfit" and "How the game adds up defence"). Higher is better for every goal.
 function XsLook(want, goal)
 {
    var imp = InventoryItem.XsImp();
@@ -271,7 +102,8 @@ function XsLook(want, goal)
             i = i + 2;
          }
          noise += XsN(item.X3,0) * weight;
-         defence += XsN(item.X4,0) + XsN(item.X5,0) + XsN(item.X6,0);
+         // every layer counts, hidden or not, as much as the piece covers of each body part
+         defence += (XsN(item.X4,0) + XsN(item.X5,0) + XsN(item.X6,0)) * InventoryItem.XsGuard(item.XArch);
          if(XsWorn(item))
          {
             worn += 1;
@@ -294,11 +126,26 @@ function XsLook(want, goal)
       }
    }
    var total = InventoryItem.XS_IMP_TOTAL;
+   if(goal == 0)
+   {
+      return defence + charisma / total * 0.001 + worn * 0.000001;
+   }
    if(goal == 1)
    {
       return charisma / total + defence * 0.00001 + worn * 0.000001;
    }
-   return 400 - (seen + noise) / total + worn * 0.000001;
+   if(goal == 2)
+   {
+      return 400 - (seen + noise) / total + worn * 0.000001;
+   }
+   // Balanced: the old per-piece weights (a third of the defence, twice the charisma, half the
+   // noise of every piece), carried over to whole-outfit numbers. The game stops charisma at 30.
+   charisma = charisma / total;
+   if(charisma > 30)
+   {
+      charisma = 30;
+   }
+   return defence / 3 + charisma * 24 - noise / total * 2 + worn * 0.000001;
 }
 function XsCopy(want)
 {
@@ -388,6 +235,7 @@ function XsTry(want, slot, item, cand, goal)
    }
    XsClear(w,slot);
    var s;
+   var gone = [];
    if(XsFeet(item))
    {
       delete w[30];
@@ -398,6 +246,7 @@ function XsTry(want, slot, item, cand, goal)
       {
          if(XsFeet(w[s]))
          {
+            gone.push(Number(s));
             delete w[s];
          }
       }
@@ -436,8 +285,55 @@ function XsTry(want, slot, item, cand, goal)
       }
       w[need] = best;
    }
+   // Footwear and a piece with feet are one choice, which one move has to make whole: footwear
+   // that pushes out hose or leg plates with feet gets the best plain piece back in that slot,
+   // and a plain piece in place of one with feet gets the best footwear with it.
+   i = 0;
+   while(i < gone.length)
+   {
+      XsFill(w,gone[i],cand,goal);
+      i = i + 1;
+   }
+   if(slot != 30 && !XsFeet(item) && XsFeetIn(want) && !XsFeetIn(w) && w[30] == undefined)
+   {
+      XsFill(w,30,cand,goal);
+   }
    XsTidy(w);
    return w;
+}
+// Puts the best plain piece (none with feet) for a slot into w, or leaves it empty if that
+// scores better. A slot that needs another one that is empty stays empty.
+function XsFill(w, slot, cand, goal)
+{
+   var list = cand[slot];
+   var need = g_XsNeeds["s" + slot];
+   if(list == undefined || (need != undefined && w[need] == undefined))
+   {
+      return undefined;
+   }
+   var best;
+   var bestScore = XsLook(w,goal);
+   var score;
+   var i = 0;
+   while(i < list.length)
+   {
+      if(!XsFeet(list[i]))
+      {
+         w[slot] = list[i];
+         score = XsLook(w,goal);
+         if(score > bestScore)
+         {
+            bestScore = score;
+            best = list[i];
+         }
+      }
+      i = i + 1;
+   }
+   delete w[slot];
+   if(best != undefined)
+   {
+      w[slot] = best;
+   }
 }
 function XsSlotList(list, goal)
 {
@@ -570,7 +466,8 @@ function XsPlanLook(list, goal)
       i = i + 1;
    }
    var padded = XsClimb(seed,cand,goal);
-   var best = padded.score > plain.score ? padded : plain;
+   // on a tie the start with the padded layers wins: padded hose rather than plain, and so on
+   var best = padded.score > plain.score - 0.00005 ? padded : plain;
    // What is worn now, by the same sum. A plan that is not better than it changes nothing.
    // Not for stealth while a piece stealth never wears is on (helmet, mail, plate, sleeves,
    // leg armour, spurs): that comes off whatever the sum says, and the game's number judges.
