@@ -15,6 +15,8 @@
 //
 //   dump begin outfit <0-2> str <n> agi <n> items <count>
 //   dump imp <subpart>:<importance>,...            how much each body subpart counts (they add up to 42)
+//   dump part <subpart>:<equipment part>,...      which part (legs, feet, ...) each subpart that counts
+//                                                  for defence is in; dumps before 2026-12-13 have none
 //   dump arch <archetype> <subpart>,<layer>,...    what a clothing archetype covers, on which layer order
 //   dump item id=<Id> kind=<A|W> slot=<slot> arch=<archetype> x=<X0>,<X1>,<X2>,<X3>,<X4>,<X5>,<X6>
 //             q=<quality> health=<0-1> str=<needs> agi=<needs> wclass=<weapon class> stat=<main stat>
@@ -24,7 +26,7 @@
 // x holds the seven column numbers as the list shows them: charisma, conspicuousness, visibility,
 // noise, stab, slash, blunt; -99999 is "no such number". worn has bit 1 for outfit 1, 2 for outfit
 // 2, 4 for outfit 3. In a real dump the two tables are the ones tools/scripts/gen_stats.py writes
-// into the build (XS_IMP, XS_ARCH), cut down to the archetypes the pieces use.
+// into the build (XS_IMP, XS_PART, XS_ARCH), the last cut down to the archetypes the pieces use.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -32,7 +34,7 @@ import path from 'node:path';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Where real dumps live on a developer's machine. Never tracked (build/ is ignored). */
 export const LOCAL_DUMPS = path.resolve(HERE, '..', '..', 'build', 'dumps');
-const LINE = /(?:^\s*|\[InventoryColumns\] )dump (begin|imp|arch|item|end)(?: (.*))?$/;
+const LINE = /(?:^\s*|\[InventoryColumns\] )dump (begin|imp|part|arch|item|end)(?: (.*))?$/;
 const ITEM = new RegExp('^id=(\\S+) kind=(\\S*) slot=(\\S+) arch=(\\S*) x=(\\S+) q=(\\S+) health=(\\S+) '
   + 'str=(\\S+) agi=(\\S+) wclass=(\\S+) stat=(\\S+) worn=(\\S+) name=(.*)$');
 export const NONE = -99999;
@@ -46,7 +48,7 @@ function number(text, what, where, { optional = false } = {}) {
 
 /** Log text (or a fixture file's text) to a fixture object. Throws with the line number on anything odd. */
 export function parseDump(text, name = 'dump') {
-  const fx = { name, outfit: 0, str: undefined, agi: undefined, imp: {}, arch: {}, items: [] };
+  const fx = { name, outfit: 0, str: undefined, agi: undefined, imp: {}, part: {}, arch: {}, items: [] };
   let begun = false, ended = false, count;
   text.split(/\r?\n/).forEach((raw, i) => {
     const where = `${name}:${i + 1}`;
@@ -71,6 +73,11 @@ export function parseDump(text, name = 'dump') {
       for (const pair of rest.split(',')) {
         const [s, v] = pair.split(':');
         fx.imp[number(s, 'subpart', where)] = number(v, 'importance', where);
+      }
+    } else if (kind === 'part') {
+      for (const pair of rest === '' ? [] : rest.split(',')) {
+        const [s, v] = pair.split(':');
+        fx.part[number(s, 'subpart', where)] = number(v, 'part', where);
       }
     } else if (kind === 'arch') {
       const [id, list = ''] = rest.split(' ');
@@ -108,6 +115,9 @@ export function parseDump(text, name = 'dump') {
     }
   }
   if (Object.keys(fx.imp).length === 0) throw new Error(`${name}: no "dump imp" line`);
+  for (const s of Object.keys(fx.part)) {
+    if (fx.imp[s] === undefined) throw new Error(`${name}: subpart ${s} has a part but no importance`);
+  }
   return fx;
 }
 
@@ -123,11 +133,12 @@ export function localDumps() {
     .map((n) => parseDump(readFileSync(path.join(LOCAL_DUMPS, n), 'utf8'), n.slice(0, -4)));
 }
 
-/** The two tables in the form the build gives them to the mod (see tools/scripts/gen_stats.py). */
+/** The three tables in the form the build gives them to the mod (see tools/scripts/gen_stats.py). */
 export function tables(fx) {
   return {
     XS_ARCH: Object.entries(fx.arch).map(([id, cov]) => `${id}:${cov.map(([s, l]) => `${s}.${l}`).join(',')}`).join(';'),
     XS_IMP: Object.entries(fx.imp).map(([s, v]) => `${s}:${v}`).join(','),
+    XS_PART: Object.entries(fx.part).map(([s, p]) => `${s}:${p}`).join(','),
   };
 }
 

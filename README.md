@@ -79,6 +79,9 @@ mod, so changes are also tried in game before they are merged.
 - Charisma, conspicuousness and visibility are worked out by **body part**: each part counts only
   the outermost piece on it, weighted by how much the part matters. Noise adds up every piece
   worn. These rules were measured in game, one piece at a time. See `docs/NOTES.md`.
+- Armour adds up differently: every layer counts, and a piece counts by how much of each body
+  part it covers. Leg plates that also cover the feet count about twice. This fits the readings
+  taken so far; it has not been measured for every part. See `docs/NOTES.md`.
 - Auto equip scores a whole outfit by those rules and climbs to the best one, then equips it
   through the game's own double-click event.
 

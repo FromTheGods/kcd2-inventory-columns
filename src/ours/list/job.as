@@ -57,10 +57,6 @@ function XsJobPlan(job, list)
       }
       i = i + 1;
    }
-   if(job.goal != 1 && job.goal != 2)
-   {
-      return XsPlan(usable,job.goal);
-   }
    if(job.planIds == undefined)
    {
       w = XsPlanLook(usable,job.goal);

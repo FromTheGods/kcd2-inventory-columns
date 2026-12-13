@@ -40,6 +40,13 @@ function XsDumpNow()
       text = text + (text == "" ? "" : ",") + s + ":" + imp[s];
    }
    XsLog("dump imp " + text);
+   var parts = InventoryItem.XsParts();
+   text = "";
+   for(s in parts)
+   {
+      text = text + (text == "" ? "" : ",") + s + ":" + parts[s];
+   }
+   XsLog("dump part " + text);
    var done = {};
    var i = 0;
    var arch;

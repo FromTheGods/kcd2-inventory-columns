@@ -19,6 +19,8 @@
    static var XS_COVER = null;
    static var XS_IMPMAP = null;
    static var XS_IMP_TOTAL = 0;
+   static var XS_GUARD = null;
+   static var XS_PARTMAP = null;
    static var XS_EMPTY = [];
 /*XS_DATA*/
    static function XsCoverBuild()
@@ -63,6 +65,63 @@
       }
       InventoryItem.XS_IMPMAP = im;
       InventoryItem.XS_IMP_TOTAL = total;
+      // How much of each equipment part (legs, feet, ...) an archetype covers, added up over the
+      // parts: 1 for a piece that covers all of one part, 2 for leg plates that also cover the
+      // feet. A piece's defence counts that many times (docs/NOTES.md, "How the game adds up defence").
+      var partOf = {};
+      var partImp = {};
+      if(InventoryItem.XS_PART != undefined && InventoryItem.XS_PART != "")
+      {
+         rows = InventoryItem.XS_PART.split(",");
+         i = 0;
+         while(i < rows.length)
+         {
+            pair = rows[i].split(":");
+            if(im[pair[0]] != undefined)
+            {
+               partOf[pair[0]] = pair[1];
+               partImp[pair[1]] = (partImp[pair[1]] != undefined ? partImp[pair[1]] : 0) + im[pair[0]];
+            }
+            i = i + 1;
+         }
+      }
+      var guard = {};
+      var k;
+      var g;
+      for(k in m)
+      {
+         a = m[k];
+         g = 0;
+         j = 0;
+         while(j < a.length)
+         {
+            if(partOf[a[j]] != undefined)
+            {
+               g += im[a[j]] / partImp[partOf[a[j]]];
+            }
+            j = j + 2;
+         }
+         guard[k] = g;
+      }
+      InventoryItem.XS_GUARD = guard;
+      InventoryItem.XS_PARTMAP = partOf;
+   }
+   static function XsParts()
+   {
+      if(InventoryItem.XS_COVER == null)
+      {
+         InventoryItem.XsCoverBuild();
+      }
+      return InventoryItem.XS_PARTMAP;
+   }
+   static function XsGuard(arch)
+   {
+      if(InventoryItem.XS_COVER == null)
+      {
+         InventoryItem.XsCoverBuild();
+      }
+      var g = InventoryItem.XS_GUARD[arch];
+      return g != undefined ? g : 0;
    }
    static function XsCover(arch)
    {

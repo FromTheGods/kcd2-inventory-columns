@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadFixture } from './fixture.mjs';
 import { createGame, InvEnum } from './fakegame.mjs';
-import { assertEnded } from './expect.mjs';
+import { assertEnded, planFor } from './expect.mjs';
 
 const small = loadFixture('small');
 const large = loadFixture('large');
@@ -305,7 +305,13 @@ test('three pieces that knock each other off in a ring: a piece put on three tim
   // off, the ring shirt takes the arm plates off. No two of them take EACH OTHER off, so the
   // two-piece rule never sees it; without a limit the job would go round until step 60.
   const ring = [['L19', 'L12'], ['L21', 'L19'], ['L12', 'L21']];
-  for (const goal of [0, 1, 3]) {
+  // only for goals whose plan holds all three (balanced leaves the noisy ring shirt out)
+  const goals = [0, 1, 3].filter((goal) => {
+    const want = planFor(createGame(large), goal);
+    return ['L12', 'L19', 'L21'].every((id) => Object.values(want).some((it) => it.Id === id));
+  });
+  assert.deepEqual(goals.filter((goal) => goal !== 3), [0, 1]);
+  for (const goal of goals) {
     const plain = createGame(large);
     plain.run(goal);
     const game = createGame(large, { rules: { takesOff: ring } });

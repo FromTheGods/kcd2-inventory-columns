@@ -54,7 +54,7 @@ export const STEALTH_NEVER = [34, 37, 38, 39, 42, 43];   // helmet, mail, plate,
 /** The plan for a goal, as { slot: row } with the empty slots left out. */
 export function planFor(game, goal) {
   const list = game.g.XsCandidates();
-  const want = goal === 1 || goal === 2 ? game.g.XsPlanLook(list, goal) : game.g.XsPlan(list, goal);
+  const want = game.g.XsPlanLook(list, goal);
   const out = {};
   for (const slot of Object.keys(want)) {
     if (want[slot] !== undefined) out[slot] = want[slot];

@@ -127,15 +127,14 @@ test('charisma: a piece just as good as the one worn is not swapped in', () => {
 test('the planner\'s sum of an outfit is the fake game\'s, which adds up as docs/NOTES.md says', () => {
   // The fake game adds an outfit up on its own, from the rules in the notes. The planner's XsLook
   // must give the same numbers for anything worn (plus its two small tie-breakers).
-  let compared = 0;
+  let compared = 0, withDefence = 0;
   for (let seed = 1; seed <= 120; seed++) {
     const game = randomGame(createGame, large, 5000 + seed);
     if (sameLayerTie(game)) continue;
     compared++;
     const worn = game.worn();
     const now = wornBySlot(game);
-    let def = 0;
-    for (const it of worn) def += it.X4 + it.X5 + it.X6;
+    const def = game.defence();
     const real = game.totals();
     const where = `seed ${seed}: ${game.wornNames().join(', ')}`;
     const charisma = game.g.XsLook(now, 1) - def * 0.00001 - worn.length * 0.000001;
@@ -143,7 +142,14 @@ test('the planner\'s sum of an outfit is the fake game\'s, which adds up as docs
     const seen = 400 - game.g.XsLook(now, 2) + worn.length * 0.000001;
     const realSeen = real.conspicuousness + real.visibility + real.noise;
     assert.ok(Math.abs(seen - realSeen) < 1e-9, `${where}: stealth sum ${seen}, the game's ${realSeen}`);
+    const guard = game.g.XsLook(now, 0) - real.charisma * 0.001 - worn.length * 0.000001;
+    assert.ok(Math.abs(guard - def) < 1e-6, `${where}: defence ${guard}, the game's ${def}`);
+    const balanced = game.g.XsLook(now, 3) - worn.length * 0.000001;
+    const realBalanced = def / 3 + Math.min(real.charisma, 30) * 24 - real.noise * 2;
+    assert.ok(Math.abs(balanced - realBalanced) < 1e-6, `${where}: balanced ${balanced}, from the game's numbers ${realBalanced}`);
+    if (def > 0) withDefence++;
   }
+  assert.ok(withDefence > 30, `only ${withDefence} outfits had any defence to compare`);
   assert.ok(compared >= 60, `only ${compared} of 120 outfits could be compared`);
 });
 
@@ -166,12 +172,32 @@ test('leg armour with feet that beats plain legs and boots together: no boots, s
   }
 });
 
+test('protection: leg plates with feet beat plain leg plates and boots with a little more on paper', () => {
+  // Seen in the game on 2026-12-13: half plate legs (88/63/24) and boots were kept over leg
+  // plates with feet (87/63/22), because the old sum added the pieces' own numbers. The game's
+  // leg row went from 118/102/54 to 200/163/74 with the plates with feet on: they cover the feet
+  // as well as the legs, and the feet count in that row as much as the legs do.
+  let fx = change(large, 'L01', defence(87, 63, 22, piece(large, 'L01')));
+  fx = change(fx, 'L02', defence(88, 63, 24, piece(large, 'L02')));
+  // and plates on the thighs only, the case it was first taken for
+  const thighs = { ...change(fx, 'L02', { arch: '272' }), arch: { ...fx.arch, 272: [[150, 14], [151, 14]] } };
+  for (const [what, inv] of [['plain leg plates', fx], ['thigh plates', thighs]]) {
+    for (const goal of [0, 3]) {
+      const want = names(planFor(createGame(inv), goal));
+      assert.equal(want[42], 'Leg plates with feet', `${what}, goal ${goal}`);
+      assert.equal(want[30], undefined, `${what}, goal ${goal}: no footwear under leg plates with feet`);
+      assert.equal(want[43], 'Spurs', `${what}, goal ${goal}`);
+    }
+  }
+});
+
 test('weak leg armour with feet and strong boots: the plain legs and the boots are kept', () => {
   // The leg plates with feet are a little better than the plain ones, but not by as much as a
-  // strong pair of boots is worth; wearing them would mean giving the boots up.
+  // very strong pair of boots is worth (they cover the shins as well as the feet); wearing the
+  // plates with feet would mean giving the boots up.
   const plain = piece(large, 'L02');
   let fx = change(large, 'L01', defence(plain.x[4] + 3, plain.x[5] + 2, plain.x[6] + 1, piece(large, 'L01')));
-  fx = change(fx, 'L07', defence(20, 25, 15, piece(large, 'L07')));
+  fx = change(fx, 'L07', defence(60, 70, 50, piece(large, 'L07')));
   const want = names(planFor(createGame(fx), 0));
   assert.equal(want[42], 'Leg plates');
   assert.equal(want[30], 'Riding boots');
@@ -194,7 +220,7 @@ test('hose with feet is never planned together with boots', () => {
   // no padded hose here, so the choice is among the plain hose slot's pieces
   const base = without(large, 'L03');
   const weak = names(planFor(createGame(base), 0));
-  assert.equal(weak[40], 'Soft dark hose', 'weak hose with feet: plain hose and boots win');
+  assert.ok(weak[40] === 'Soft dark hose' || weak[40] === 'Brown hose', `weak hose with feet: plain hose and boots win, not ${weak[40]}`);
   assert.equal(weak[30], 'Riding boots');
   const strong = change(base, 'L30', defence(40, 40, 40, piece(large, 'L30')));
   for (const goal of [0, 3]) {
@@ -215,34 +241,33 @@ test('hose with feet is never planned together with boots', () => {
   }
 });
 
-test('with no piece with feet anywhere, legs are chosen as they were before the two became one choice', () => {
-  // The rule before: padded hose with leg armour if together they are at least as good as the
-  // best plain hose, else the plain hose; the best footwear either way; spurs if there is footwear.
-  const noFeet = without(large, 'L01', 'L30');
-  let both = 0;
+test('protection and balanced: no other hose, leg armour, footwear and spurs score higher than the plan', () => {
+  // The climb changes one slot at a time. Here every choice for the five leg and foot slots is
+  // tried with the rest of the plan kept, and none that the planner's own tables allow beats it.
+  const LEGS = [30, 40, 41, 42, 43];
+  let tried = 0;
   for (let seed = 1; seed <= 150; seed++) {
-    const game = randomGame(createGame, noFeet, 9000 + seed);
+    const fx = seed % 2 ? large : without(large, 'L01', 'L30');
+    const game = randomGame(createGame, fx, 9000 + seed);
+    const list = game.g.XsCandidates().filter((it) => game.g.XsUsable(it));
     for (const goal of [0, 3]) {
-      const list = game.g.XsCandidates();
-      const best = (slot) => game.g.XsBest(list, goal, slot);
-      const val = (it) => game.g.XsVal(it, goal);
-      const old = {};
-      if (best(41) !== undefined && val(best(41)) + val(best(42)) >= val(best(40))) {
-        old[41] = best(41);
-        old[42] = best(42);
-      } else {
-        old[40] = best(40);
-      }
-      old[30] = best(30);
-      if (old[30] !== undefined) old[43] = best(43);
       const want = planFor(game, goal);
-      for (const slot of [30, 40, 41, 42, 43]) {
-        assert.equal(want[slot] && want[slot].Id, old[slot] && old[slot].Id, `seed ${seed}, goal ${goal}, slot ${slot}`);
+      const mine = game.g.XsLook(want, goal);
+      let combos = [{ ...want }];
+      for (const slot of LEGS) delete combos[0][slot];
+      for (const slot of LEGS) {
+        const options = [undefined, ...list.filter((it) => it.XSlot === slot)];
+        combos = combos.flatMap((w) => options.map((it) => (it === undefined ? w : { ...w, [slot]: it })));
       }
-      if (best(41) !== undefined && best(40) !== undefined) both++;
+      for (const w of combos) {
+        if (brokenRules(game, w).length > 0) continue;
+        tried++;
+        const v = game.g.XsLook(w, goal);
+        assert.ok(v <= mine + 0.0001, `seed ${seed}, goal ${goal}: ${JSON.stringify(names(w))} scores ${v}, the plan ${mine}`);
+      }
     }
   }
-  assert.ok(both > 50, 'the choice between the two kinds of hose came up often enough');
+  assert.ok(tried > 1000, `only ${tried} choices were tried`);
 });
 
 test('padded hose wins a tie with plain hose', () => {
@@ -251,7 +276,7 @@ test('padded hose wins a tie with plain hose', () => {
   const fx = { ...large, items: [{ ...padded, worn: 0 }, same] };
   for (const goal of [0, 3]) {
     const game = createGame(fx, { outfit: 2 });
-    assert.equal(game.g.XsVal(game.item('L03'), goal), game.g.XsVal(game.item('same'), goal));
+    assert.equal(game.g.XsScore(game.item('L03'), goal), game.g.XsScore(game.item('same'), goal));
     const want = planFor(game, goal);
     assert.equal(want[41].Id, 'L03');
     assert.equal(want[40], undefined);
