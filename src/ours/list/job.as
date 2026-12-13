@@ -12,7 +12,7 @@ function XsLogItem(item)
    {
       return "-";
    }
-   return item.Name + " [cha " + XsN(item.X0,"?") + " con " + XsN(item.X1,"?") + " vis " + XsN(item.X2,"?") + " noi " + XsN(item.X3,"?") + " arch " + item.XArch + " q" + item.Quality + "]";
+   return item.Name + " [cha " + XsN(item.X0,"?") + " con " + XsN(item.X1,"?") + " vis " + XsN(item.X2,"?") + " noi " + XsN(item.X3,"?") + " def " + XsN(item.X4,"?") + "/" + XsN(item.X5,"?") + "/" + XsN(item.X6,"?") + " x" + InventoryItem.XsGuard(item.XArch) + " arch " + item.XArch + " q" + item.Quality + "]";
 }
 function XsLogPlan(job, list, plan)
 {

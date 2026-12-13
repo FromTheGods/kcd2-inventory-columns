@@ -576,3 +576,12 @@ test('switching outfit mid-job leaves the new outfit as it was, whenever the swi
     assert.ok(tried > 30, `goal ${goal}: only ${tried} moments tried`);
   }
 });
+
+test('a protection run logs its plan, with each piece\'s defence and how many body parts it covers', () => {
+  const game = createGame(large);
+  assert.equal(game.run(0), true);
+  assert.equal(game.logged('plan goal 0').length, 1);
+  const legs = game.logged('Leg plates with feet [');
+  assert.ok(legs.length >= 1, 'the leg plates with feet are in the plan log');
+  assert.match(legs[0], / def 120\/95\/40 x2 arch 271 /);
+});

@@ -117,6 +117,10 @@ def stage(src_name, stage_dir, used):
             used.update(files)
     if src_name in SHARED:
         snippet = open(os.path.join(ROOT, "src", "generated", "XsData.snippet"), encoding="utf-8").read()
+        # every table the mod reads; a snippet from an older gen_stats.py lacks the newer ones
+        for table in ("XS_DATA", "XS_ARCH", "XS_IMP", "XS_PART"):
+            assert f"static var {table} =" in snippet, (
+                f"src/generated/XsData.snippet has no {table}: run tools/scripts/gen_stats.py again")
         item = os.path.join(stage_dir, "scripts", "__Packages", "InventoryItem.as")
         text = open(item, encoding="utf-8").read()
         assert text.count("/*XS_DATA*/") == 1, "marker missing in InventoryItem.as"
