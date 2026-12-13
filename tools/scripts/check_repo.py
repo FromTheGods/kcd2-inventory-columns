@@ -40,6 +40,7 @@ pull request changes the checks themselves. Nothing from the pull request is run
 """
 import importlib.util
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -495,6 +496,30 @@ def check_text(root, tracked):
                           (f"src/lua/{MOD_ID}.lua", "the build ships it as the mod's init script")):
             if need not in tracked.regular:
                 problems.append(f"{need} is missing ({why})")
+    problems += picture_links(tracked)
+    return problems
+
+
+PICTURE_LINK = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+
+
+def picture_links(tracked):
+    """A picture shown in our Markdown must be a file in the repo, or the page shows a broken image."""
+    problems = []
+    for rel in tracked.regular:
+        if not rel.endswith(".md"):
+            continue
+        text = as_text(tracked.read(rel))
+        if text is None:
+            continue
+        folder = rel.rsplit("/", 1)[0] + "/" if "/" in rel else ""
+        for target in PICTURE_LINK.findall(text):
+            if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith(("#", "//")):
+                continue   # a web address or an anchor, not a file of ours
+            file = target.split("#", 1)[0]
+            path = posixpath.normpath(file.lstrip("/") if file.startswith("/") else folder + file)
+            if path not in tracked.regular:
+                problems.append(f"{rel}: shows picture {show(target)}, which is not in the repo")
     return problems
 
 

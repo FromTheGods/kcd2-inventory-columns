@@ -8,7 +8,7 @@ A mod for **Kingdom Come: Deliverance II** (PC, game version 1.5.6).
   **F9** balanced, **F10** fills all three outfits.
 - One extra column on chest and loot screens.
 
-![The inventory after pressing F7](publish/images/01-cover-best-charisma.jpg)
+![The inventory after pressing F8: best stealth, 13 pieces changed](publish/images/03-auto-equip-best-stealth.jpg)
 
 ## Get the mod
 

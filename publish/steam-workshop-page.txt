@@ -15,7 +15,7 @@ dist\workshop\inventory_columns   (the folder that holds mod.manifest; same file
 
 ===== COVER IMAGE (must be under 1 MB) =====
 publish\images\steam-cover-square.jpg   (square, 1024 x 1024)
-More pictures to add on the item's page afterwards: 01, 02 and 03 in publish\images\
+More pictures to add on the item's page afterwards: 01, 02 and 03 in publish\images\ (retaken 2026-12-13 on 0.11.1)
 
 
 ===== TAGS =====

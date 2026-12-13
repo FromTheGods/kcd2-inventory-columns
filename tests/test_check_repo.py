@@ -537,6 +537,27 @@ class Text(TempRepo):
         self.put("build.py", "NOTHING = 1\n")
         self.assertOneProblem(cr.check_text, "MOD_ID")
 
+    def test_a_picture_in_the_repo_passes(self):
+        self.put("publish/images/shot.jpg", JPG)
+        self.put("README.md", "![shot](publish/images/shot.jpg)\n")
+        self.put("docs/NOTES.md", '![shot](../publish/images/shot.jpg "title")\n')
+        self.assertEqual(self.problems(cr.check_text), [])
+
+    def test_a_picture_that_is_not_in_the_repo_is_reported(self):
+        self.put("publish/images/new.jpg", JPG)
+        self.put("README.md", "![shot](publish/images/old.jpg)\n")
+        self.assertOneProblem(cr.check_text, "old.jpg")
+
+    def test_a_picture_on_disk_but_not_tracked_is_reported(self):
+        self.put("publish/images/shot.jpg", JPG)
+        self.forget("publish/images/shot.jpg")
+        self.put("README.md", "![shot](publish/images/shot.jpg)\n")
+        self.assertOneProblem(cr.check_text, "shot.jpg")
+
+    def test_web_pictures_and_plain_links_are_left_alone(self):
+        self.put("README.md", "![badge](https://example.com/b.svg) [page](missing.md)\n")
+        self.assertEqual(self.problems(cr.check_text), [])
+
 
 class Privacy(TempRepo):
     def found(self, line, rel="docs/notes.md"):
