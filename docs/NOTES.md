@@ -610,6 +610,30 @@ build, so a row is tied to the build name.
 
 Still to do: try to make it happen on the test PC with only this mod on, then with it off.
 
+## Hearing about new comments (2026-12-24)
+
+Two comments sat on the Nexus page for up to twelve days before the author saw them. Neither
+site tells an author well: Steam shows a new comment only on the site, and Nexus lists it among
+its site notifications without the text.
+
+`python -I tools/scripts/comment_watch.py` keeps a list of the comments it has seen and sends
+one push per new one through ntfy, with the writer's name and the text.
+
+- **Steam** has a comment feed for the item that anyone may read; the tool reads that.
+- **Nexus keeps scripts off its pages on purpose** (a bot check answers 403 to anything that is
+  not a person's browser, the forum copy of the thread included), and its public API has no
+  mod comments: the `commentThread` and `searchComments` queries of the v2 API are a
+  different comment system and know nothing of a mod page's thread. The tool does not try to
+  get past the check. Nexus comments are handed in with `--nexus-json`, a file written by
+  whoever read the page in a real browser.
+- The list of seen comments and the ntfy topic live outside the repository, in
+  `.config/kcd2-mod-watch` in the home folder. The topic is kept like a password: it is never
+  printed and never committed.
+- The first look at a page only fills the list. A comment joins the list only after its push
+  was accepted, so a failed push is sent again next run. The author's own comments get no push.
+
+Its tests (`tests/test_comment_watch.py`) use a made-up feed and never go on the network.
+
 ## Traps
 
 - Only import scripts that round-trip cleanly. `InvEnum.as` and `TextExtension.as` decompile to
