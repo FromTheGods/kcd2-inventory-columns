@@ -487,11 +487,14 @@ puts the computer's clock time after it:
 
 How it is wired, and why that way:
 
-- **The clock** is `os.date("%H:%M:%S")` inside `pcall`. The game's own scripts only ever call
-  `os.time`, so `os.date` is not proven to exist: if it does not, the lines carry no time and
-  the `loaded` line says so. **Check this in the first game test.** The game has a setting,
-  `log_IncludeTime`, that stamps every line of the log; the mod does not touch it, because it
-  would change the whole log for every player.
+- **The clock** is the game's own `System.GetLocalOSTime()`, which gives a table: `hour`,
+  `min`, `sec`, and also `mday`, `mon` (from 0), `year` (from 1900), `wday`, `yday`, `isdst`.
+  The game's Lua has **no `os.date`**: its `os` holds only `time` and `clock` (seen in game
+  2026-12-24, the first build wrote no times). `os.date` is still tried second, and with
+  neither the lines carry no time and the `loaded` line says so. Not usable as a clock:
+  `System.GetCurrTime()`, `GetCurrAsyncTime()` and `GetFrameID()` all gave 0 while the script
+  loads. The game has a setting, `log_IncludeTime`, that stamps every line of the log; the mod
+  does not touch it, because it would change the whole log for every player.
 - **Screen lines are written only on a change.** The list calls `XsAskPlayer` every time it
   becomes active, which already raised one event (`player`) to get strength and agility. That
   event now carries the screen name (`player:inventory`), so opening costs no extra event.
@@ -500,11 +503,15 @@ How it is wired, and why that way:
   that is open "opens" again.
 - **The chest screen needed no change.** Its element file already declares `OnOpened` and
   `OnClosed`, so the script just listens for them (`UIAction.RegisterElementListener` on
-  `ItemTransfer`). Not yet seen in game: if they never arrive, there are simply no chest lines.
+  `ItemTransfer`). **Not yet seen in game** (no chest was in reach in the 2026-12-24 test):
+  if they never arrive, there are simply no chest lines.
 - **Errors**: everything the game calls in the script (`OnXsEvent`, `OnXsTransferEvent`,
-  `Equip`) runs inside `guard`, a `pcall` that writes `ERROR in <where>: <text>`. All 41 logs
-  on the test PC hold not one script error line, so what the game itself writes for one is
-  not known; with `guard` it does not matter.
+  `Equip`) runs inside `guard`, a `pcall` that writes `ERROR in <where>: <text>`. The game
+  strips the detail from a script error: the text is only
+  `scripts/mods/inventory_columns.lua:0: [Error] Lua error. Please run with -lua_storedebug 1
+  to enable lua debug info.` (seen 2026-12-24, calling the missing `os.date`). So the `<where>`
+  that `guard` adds is the only pointer there is; to see more, start the game with
+  `-lua_storedebug 1`.
 - **Few events on purpose.** Each event from a screen to the script makes script objects, and
   both crashes were in the game's script engine. A session adds two events per time a list is
   opened and closed, and nothing per frame.
@@ -513,7 +520,16 @@ What this cannot do: the script cannot write a file of its own (no `io` use anyw
 game's scripts), and it gets no call when the game is about to crash. A crash is found
 afterwards, from the log.
 
-### Its tests
+### Seen in the game (2026-12-24, Steam copy, game 1.5.6)
+
+`00:13:34 loaded 0.12.0`, then `open inventory`, a best charisma run (`start goal 1 outfit 2`
+to `done goal 1`), `closed inventory`, and at an innkeeper `open trader` / `closed trader`.
+The trader screen is named right, so the game sets the shop mode before it activates the
+list. Switching between the two sides of the trade screen writes `closed trader` and
+`open trader` in the same second: the game makes the old side idle before the new one is
+active. The game's console does not run script lines (`#...`) in the released game, so
+anything to try has to be built into the script.
+
 
 - `tests/test_lua_script.py` runs the real script in Lua 5.1 with a made-up `System`, `UIAction`
   and `player`, and checks every line it writes: the screens, the clock, a game with no clock,
@@ -529,7 +545,9 @@ Read the whole `kcd.log`, not just the end:
 
 1. A line that is exactly `*ERROR` (between two `=====` lines): the game stopped itself with an
    error. The next line is the error text (printed twice, run together), then system details,
-   among them `Local time is HH:MM:SS`.
+   among them `Local time is HH:MM:SS`. Every log also has those system details near the top,
+   written when the game starts: only the block under the error is the time and the memory of
+   the crash.
 2. Else the last line holds `CSystem::Quit invoked ... exit code: 0`: a normal quit. The
    `reason:` is `C_UISaveLoad::ExitGame()` from the menu, or `WM_CLOSE` when the window was closed.
 3. Else the log just stops: the game was killed, the power went, or it crashed too hard to

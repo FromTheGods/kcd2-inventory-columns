@@ -16,9 +16,16 @@ InventoryColumns = InventoryColumns or {}
 local VERSION = "@VERSION@"
 
 -- The time of day on this computer, "HH:MM:SS", or nil when the game's Lua has no clock to ask.
+-- The game's own call gives a table with hour, min and sec (seen in game 1.5.6, 2026-12-24).
+-- Its Lua has no os.date (only os.time and os.clock); that is tried second, for a game that has.
 local function clock()
-    local ok, text = pcall(function() return os.date("%H:%M:%S") end)
-    if ok and type(text) == "string" and #text == 8 then
+    local ok, t = pcall(function() return System.GetLocalOSTime() end)
+    if ok and type(t) == "table" and type(t.hour) == "number" and type(t.min) == "number"
+        and type(t.sec) == "number" then
+        return string.format("%02d:%02d:%02d", t.hour, t.min, t.sec)
+    end
+    local ok2, text = pcall(function() return os.date("%H:%M:%S") end)
+    if ok2 and type(text) == "string" and #text == 8 then
         return text
     end
     return nil
