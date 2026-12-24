@@ -5,7 +5,7 @@ run starts. After a crash the game also keeps a copy in BugSplatAttachments/. Th
 and prints, in plain words:
 
   - how the run ended: a normal quit, a crash with the game's own error text, or a log that just
-    stops (a freeze, or the game was killed)
+    stops (a freeze, the game was killed, or it is still running)
   - the game build, the mods that were on, how many saves were loaded and written
   - what this mod logged last, when, and whether an auto equip run was under way
   - with a crash dump or a crash report beside it: where in the game it died, and whether that
@@ -286,7 +286,8 @@ def ending_words(log):
     if log["gpu_timeouts"]:
         return (f"the log just stops, after {log['gpu_timeouts']} graphics card timeouts: "
                 "a freeze, most likely the graphics card or its driver")
-    return "the log just stops: a freeze, a crash with no error text, or the game was killed"
+    return ("the log just stops: a freeze, a crash with no error text, the game was killed, "
+            "or it is still running")
 
 
 def describe(log, dump=None, reported=None):

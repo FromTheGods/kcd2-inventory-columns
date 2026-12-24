@@ -503,8 +503,9 @@ How it is wired, and why that way:
   that is open "opens" again.
 - **The chest screen needed no change.** Its element file already declares `OnOpened` and
   `OnClosed`, so the script just listens for them (`UIAction.RegisterElementListener` on
-  `ItemTransfer`). **Not yet seen in game** (no chest was in reach in the 2026-12-24 test):
-  if they never arrive, there are simply no chest lines.
+  `ItemTransfer`). Seen in game 2026-12-24: both arrive, once each per time the chest is opened
+  and closed. Switching between the chest's side and the player's side inside that screen
+  writes nothing.
 - **Errors**: everything the game calls in the script (`OnXsEvent`, `OnXsTransferEvent`,
   `Equip`) runs inside `guard`, a `pcall` that writes `ERROR in <where>: <text>`. The game
   strips the detail from a script error: the text is only
@@ -530,6 +531,22 @@ list. Switching between the two sides of the trade screen writes `closed trader`
 active. The game's console does not run script lines (`#...`) in the released game, so
 anything to try has to be built into the script.
 
+A second, longer run the same day (one session, 14 auto equip runs, no error line, no crash):
+
+- All four goals, "Set all 3", `xs_dump` and `xs_test_restore`, each logged from `start` to
+  `done`.
+- The chest by the bed in the Devil's Den, the place of the 2026-12-23 crash: `open chest` /
+  `closed chest` 17 times, with items moved both ways, ten of them back to back.
+- The same with a small inventory (24 pieces the mod reads, 141 weight) and with everything
+  from the chest on the player (129 pieces, about 1,000 weight against a limit of 208):
+  "Transfer all" both ways, then every goal and "Set all 3" on the big one.
+- The save loaded twice more in the same session, with the chest and the inventory opened
+  after each load.
+
+So the crash does not come back from opening the chest, moving items, a big inventory or a
+reload, each on its own, in a ten minute session started fresh. What that run did not have:
+71 minutes of play, 10 saves written, and a page file nearly full.
+
 
 - `tests/test_lua_script.py` runs the real script in Lua 5.1 with a made-up `System`, `UIAction`
   and `player`, and checks every line it writes: the screens, the clock, a game with no clock,
@@ -550,8 +567,8 @@ Read the whole `kcd.log`, not just the end:
    the crash.
 2. Else the last line holds `CSystem::Quit invoked ... exit code: 0`: a normal quit. The
    `reason:` is `C_UISaveLoad::ExitGame()` from the menu, or `WM_CLOSE` when the window was closed.
-3. Else the log just stops: the game was killed, the power went, or it crashed too hard to
-   write. No example yet (40 old logs on the test PC: 36 menu quits, 4 window closes).
+3. Else the log just stops: the game was killed, the power went, it crashed too hard to
+   write, or it is still running (the tool cannot tell a running game from a dead one). No example yet (40 old logs on the test PC: 36 menu quits, 4 window closes).
 
 `Loading lua init script for mod X` is printed for every mod, script or not. The log is flushed
 as it goes: on 2026-12-23 the mod's last line was right above the error.
@@ -621,5 +638,6 @@ Still to do: try to make it happen on the test PC with only this mod on, then wi
   a bug that hangs on this; their inventories give every piece all its numbers.
 - The build's "untouched scripts" check ignores `var Name;` member lines; see `same_code`.
 - Tested in game on 2026-12-05 (build 0.3): the player inventory, all tabs, sorting both ways, icon headers and tooltips.
-  Not yet seen in game: the trader screens and the chest and loot screen.
+  The trader screen and the chest screen were seen on 2026-12-24 (build 0.12.0, see "Seen in
+  the game" above). Not yet seen in game: looting a body.
 - Belts and pouches (`QuickSlotContainer` rows) are not in the stats table, so their row is blank.

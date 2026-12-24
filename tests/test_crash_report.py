@@ -122,6 +122,8 @@ class Endings(unittest.TestCase):
         log = cr.parse_log(HEAD)
         self.assertEqual(log["ending"], "stops")
         self.assertIn("just stops", cr.ending_words(log))
+        # seen 2026-12-24: read while the game was still up, the log looks the same
+        self.assertIn("still running", cr.ending_words(log))
         frozen = cr.parse_log(HEAD + "[Fence] WaitForFence(CPU) TIMED OUT\n" * 3)
         self.assertEqual(frozen["gpu_timeouts"], 3)
         self.assertIn("graphics card", cr.ending_words(frozen))
