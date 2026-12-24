@@ -29,12 +29,12 @@ cw = load("comment_watch")
 TOPIC = "made-up-topic-123"
 
 
-def steam_block(cid, who, text, stamp="1798038597"):
+def steam_block(cid, who, text, stamp="1798038597", account="387285495"):
     return f'''
     <div data-panel="{{&quot;type&quot;:&quot;PanelGroup&quot;}}" class="commentthread_comment responsive_body_text   " id="comment_{cid}" style="">
       <div class="commentthread_comment_content">
         <div class="commentthread_comment_author">
-          <a class="hoverunderline commentthread_author_link" href="https://steamcommunity.com/profiles/1">
+          <a class="hoverunderline commentthread_author_link" href="https://steamcommunity.com/profiles/1"  data-miniprofile="{account}">
             <bdi>{who}</bdi></a>
           <div class="commentthread_comment_timestamp" title="x" data-timestamp="{stamp}">23 Dec @ 7:09am&nbsp;</div>
         </div>
@@ -90,8 +90,8 @@ class ReadingThePages(unittest.TestCase):
         got = cw.parse_steam(feed(steam_block("22", "Second &amp; Co", "works<br>great &quot;really&quot;"),
                                   steam_block("11", "First", "thanks", "1797000000")))
         self.assertEqual(got, [
-            {"id": "22", "author": "Second & Co", "date": "1798038597", "text": 'works great "really"'},
-            {"id": "11", "author": "First", "date": "1797000000", "text": "thanks"},
+            {"id": "22", "author": "Second & Co", "date": "1798038597", "text": 'works great "really"', "own": False},
+            {"id": "11", "author": "First", "date": "1797000000", "text": "thanks", "own": False},
         ])
         self.assertEqual(cw.parse_steam({"success": True, "comments_html": ""}), [])
 
@@ -109,7 +109,7 @@ class ReadingThePages(unittest.TestCase):
         path = os.path.join(d, "n.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump([{"id": "comment-182160486", "author": " someone ", "date": "20 Dec", "text": "a\n  b"}], f)
-        self.assertEqual(cw.read_nexus(path), [{"id": "182160486", "author": "someone", "date": "20 Dec", "text": "a b"}])
+        self.assertEqual(cw.read_nexus(path), [{"id": "182160486", "author": "someone", "date": "20 Dec", "text": "a b", "own": False}])
         for bad in ({"id": "1"}, [{"author": "no id"}], ["text"]):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(bad, f)
@@ -150,9 +150,54 @@ class WhatGetsSent(unittest.TestCase):
     def test_the_authors_own_comment_needs_no_push(self):
         run = Run(self)
         run.go(feed(steam_block("1", "A", "one")))
-        self.assertEqual(run.go(feed(steam_block("2", "FromTheGods", "thanks!"), steam_block("1", "A", "one"))), 0)
+        own = steam_block("2", "Any Name", "thanks!", account=cw.STEAM_OWNER_ACCOUNT)
+        self.assertEqual(run.go(feed(own, steam_block("1", "A", "one"))), 0)
         self.assertEqual(run.pushes, [])
         self.assertEqual(run.state()["steam"], ["1", "2"])
+
+    def test_someone_using_the_authors_name_on_steam_is_still_pushed(self):
+        run = Run(self)
+        run.go(feed(steam_block("1", "A", "one")))
+        self.assertEqual(run.go(feed(steam_block("2", "FromTheGods", "not him"), steam_block("1", "A", "one"))), 0)
+        self.assertEqual([p[2] for p in run.pushes], ["2"])
+
+    def test_the_authors_own_nexus_comment_needs_no_push(self):
+        run = Run(self)
+        run.go(None, [{"id": "7", "author": "N", "text": "old"}])
+        self.assertEqual(run.go(None, [{"id": "8", "author": "FromTheGods", "text": "thanks"}, {"id": "7", "author": "N", "text": "old"}]), 0)
+        self.assertEqual(run.pushes, [])
+
+    def test_a_damaged_list_is_exit_1_and_is_left_alone(self):
+        run = Run(self)
+        path = os.path.join(run.dir, "state.json")
+        for bad in ('{"steam": ["1"', '{"steam": "1"}', '[]'):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(bad)
+            self.assertEqual(run.go(feed(steam_block("2", "B", "two"))), 1)
+            self.assertIn("could not be read", run.said())
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), bad)
+        self.assertEqual(run.pushes, [])
+
+    def test_the_list_is_written_after_each_push(self):
+        run = Run(self)
+        run.go(feed(steam_block("1", "A", "one")))
+        seen_on_disk = []
+        real = run.sender
+        def sender(topic, site, comment):
+            seen_on_disk.append(run.state()["steam"])
+            real(topic, site, comment)
+        run.sender = sender
+        run.go(feed(steam_block("3", "C", "three"), steam_block("2", "B", "two"), steam_block("1", "A", "one")))
+        self.assertEqual(seen_on_disk, [["1"], ["1", "2"]])
+
+    def test_a_feed_with_comments_that_cannot_be_found_is_an_error(self):
+        class Answer:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"success": true, "total_count": 3, "comments_html": "<div class=\\"new_shape\\">x</div>"}'
+        with self.assertRaises(ValueError):
+            cw.fetch_steam(opener=lambda req, timeout: Answer())
 
     def test_nexus_comments_come_from_the_file_and_each_page_has_its_own_list(self):
         run = Run(self)
@@ -238,6 +283,12 @@ class ThePush(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as f:
             f.write("two words/and a slash")
         self.assertIsNone(cw.read_topic(path))
+        with open(path, "w", encoding="utf-16") as f:
+            f.write(TOPIC)
+        self.assertIsNone(cw.read_topic(path))
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write(TOPIC + "\n")
+        self.assertEqual(cw.read_topic(path), TOPIC)
 
 
 if __name__ == "__main__":

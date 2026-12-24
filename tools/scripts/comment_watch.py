@@ -28,6 +28,7 @@ What it keeps, outside the repository (nothing of it is ever committed):
 Rules it follows. The first run on a page only fills the list and sends nothing. A comment is
 added to the list only after its push was accepted, so a push that fails is sent again on the
 next run. A comment by the author is added without a push.
+A run that cannot read its own list, or cannot find Steam's comments in the feed, ends with 1.
 
 Exit code: 0 all fine; 1 a page could not be read or a push failed; 3 there are new comments
 and no ntfy topic to send them to.
@@ -49,7 +50,10 @@ PAGES = {
     "steam": ("Steam Workshop", "https://steamcommunity.com/sharedfiles/filedetails/comments/" + STEAM_ITEM),
     "nexus": ("Nexus Mods", "https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127?tab=posts"),
 }
-OWN_NAMES = {"fromthegods", "fromtheg0ds"}   # the author's own comments need no push
+STEAM_OWNER_ACCOUNT = str(int(STEAM_OWNER) - 76561197960265728)   # the same id, as Steam writes it on a comment
+# The author's own comments need no push. On Steam a display name is anyone's to take, so the
+# author is known there by account; a Nexus name belongs to one account.
+NEXUS_OWN_NAMES = {"fromthegods"}
 NTFY = "https://ntfy.sh/"
 TEXT_LIMIT = 300
 
@@ -70,6 +74,7 @@ def parse_steam(feed):
         if not m:
             continue
         author = re.search(r"<bdi>(.*?)</bdi>", block, re.S)
+        account = re.search(r'commentthread_author_link"[^>]*data-miniprofile="(\d+)"', block)
         when = re.search(r'data-timestamp="(\d+)"', block)
         text = re.search(r'class="commentthread_comment_text"[^>]*>(.*?)</div>', block, re.S)
         out.append({
@@ -77,6 +82,7 @@ def parse_steam(feed):
             "author": plain(author.group(1)) if author else "?",
             "date": when.group(1) if when else "",
             "text": plain(text.group(1)) if text else "",
+            "own": bool(account) and account.group(1) == STEAM_OWNER_ACCOUNT,
         })
     return out
 
@@ -96,6 +102,7 @@ def read_nexus(path):
             "author": plain(str(item.get("author", "?"))) or "?",
             "date": str(item.get("date", "")),
             "text": plain(str(item.get("text", ""))),
+            "own": plain(str(item.get("author", ""))).lower() in NEXUS_OWN_NAMES,
         })
     return out
 
@@ -106,7 +113,11 @@ def fetch_steam(opener=urllib.request.urlopen):
         feed = json.loads(r.read().decode("utf-8", "replace"))
     if not feed.get("success"):
         raise ValueError("Steam did not give the comment feed")
-    return parse_steam(feed)
+    comments = parse_steam(feed)
+    if not comments and int(feed.get("total_count") or 0) > 0:
+        # the page changed shape: better a failed run than "nothing new" for ever
+        raise ValueError("Steam's comments could not be read from the feed")
+    return comments
 
 
 def load_state(path):
@@ -115,7 +126,9 @@ def load_state(path):
             state = json.load(f)
     except FileNotFoundError:
         return {}
-    return state if isinstance(state, dict) else {}
+    if not isinstance(state, dict) or not all(isinstance(v, list) for v in state.values()):
+        raise ValueError("state.json is not a list of seen comments")
+    return state
 
 
 def save_state(path, state):
@@ -128,9 +141,9 @@ def save_state(path, state):
 
 def read_topic(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             topic = f.read().strip()
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):       # ValueError: not saved as UTF-8
         return None
     return topic if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic) else None
 
@@ -153,8 +166,11 @@ def push(topic, site, comment, opener=urllib.request.urlopen):
             raise ValueError("ntfy answered " + str(r.status))
 
 
-def check(site, comments, state, topic, dry_run=False, sender=push, say=print):
-    """Compare one page's comments with the list of seen ones. Returns (new, sent, failed)."""
+def check(site, comments, state, topic, dry_run=False, sender=push, say=print, keep=None):
+    """Compare one page's comments with the list of seen ones. Returns (new, sent, failed).
+
+    keep, when given, is called after each accepted push to write the list down, so a run that
+    stops half way does not send the same comment twice."""
     name = PAGES[site][0]
     first_time = site not in state
     seen = set(state.get(site, []))
@@ -166,7 +182,7 @@ def check(site, comments, state, topic, dry_run=False, sender=push, say=print):
         return 0, 0, 0
     new = sent = failed = 0
     for c in reversed(fresh):                      # oldest first, so pushes arrive in order
-        if c["author"].strip().lower() in OWN_NAMES:
+        if c.get("own"):
             seen.add(c["id"])
             continue
         new += 1
@@ -183,6 +199,9 @@ def check(site, comments, state, topic, dry_run=False, sender=push, say=print):
             continue
         sent += 1
         seen.add(c["id"])
+        state[site] = sorted(seen)
+        if keep:
+            keep()
     if not dry_run:
         state[site] = sorted(seen)
     if not new:
@@ -199,8 +218,17 @@ def main(argv=None, steam=fetch_steam, sender=push, say=print):
     ap.add_argument("--dry-run", action="store_true", help="say what is new; send nothing, remember nothing")
     args = ap.parse_args(argv)
 
+    for stream in (sys.stdout, sys.stderr):       # a comment may hold what the console cannot show
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     state_path = os.path.join(args.dir, "state.json")
-    state = load_state(state_path)
+    try:
+        state = load_state(state_path)
+    except (OSError, ValueError):
+        say("The list of seen comments (state.json in " + args.dir + ") could not be read. "
+            "Nothing was checked and the file was left as it is.")
+        return 1
     topic = read_topic(os.path.join(args.dir, "ntfy-topic"))
     trouble = False
     new = sent = failed = 0
@@ -222,7 +250,8 @@ def main(argv=None, steam=fetch_steam, sender=push, say=print):
         say("Nexus Mods: left out (no --nexus-json)")
 
     for site, comments in pages:
-        n, s, f = check(site, comments, state, topic, args.dry_run, sender, say)
+        n, s, f = check(site, comments, state, topic, args.dry_run, sender, say,
+                        keep=lambda: save_state(state_path, state))
         new, sent, failed = new + n, sent + s, failed + f
     if not args.dry_run:
         save_state(state_path, state)
