@@ -35,6 +35,10 @@ System = {
     LogAlways = function(text) put("L", text) end,
     AddCCommand = function(name, code, help) maybe_break("AddCCommand") put("C", "command " .. name .. " = " .. code) end,
     ExecuteCommand = function(text) maybe_break("ExecuteCommand") put("C", "exec " .. text) end,
+    -- the game's clock, as seen in game 1.5.6 (year counts from 1900, mon from 0)
+    GetLocalOSTime = function()
+        return { hour = 7, min = 5, sec = 9, mday = 24, mon = 11, year = 126, wday = 4, yday = 357, isdst = 1 }
+    end,
 }
 UIAction = {
     RegisterElementListener = function(tbl, element, id, event, fn)
@@ -224,10 +228,24 @@ class Script(unittest.TestCase):
         _log, calls = self.run_script(after="InventoryColumns.Equip(9)")
         self.assertIn("call ApseInventoryList -1 XsEquip(9)", calls)
 
+    def test_the_time_comes_from_the_games_own_clock(self):
+        # the real game: no os.date at all, and a call to it is an error
+        for before in ("", "os.date = nil", 'os.date = function() error("no") end', "os = nil"):
+            log, _calls = self.run_script(before=before, after='list("player:inventory")')
+            self.assertEqual(log, ["07:05:09 loaded 9.9.9", "07:05:09 open inventory"], before)
+
+    def test_without_the_games_clock_the_time_comes_from_lua(self):
+        for before in ("System.GetLocalOSTime = nil", 'System.GetLocalOSTime = function() error("no") end',
+                       "System.GetLocalOSTime = function() return 5 end",
+                       'System.GetLocalOSTime = function() return { hour = "7" } end'):
+            log, _calls = self.run_script(before=before)
+            self.assertEqual(self.no_clock(log), ["loaded 9.9.9"], before)
+
     def test_a_game_without_a_clock_still_gets_every_line_and_says_so_once(self):
         for before in ("os.date = nil", "os = nil", 'os.date = function() return 5 end',
                        'os.date = function() error("no") end'):
-            log, _calls = self.run_script(before=before, after='list("player:inventory") chest("OnOpened")')
+            log, _calls = self.run_script(before="System.GetLocalOSTime = nil " + before,
+                                          after='list("player:inventory") chest("OnOpened")')
             self.assertEqual(log, ["loaded 9.9.9 (no clock: these lines carry no time)",
                                    "open inventory", "open chest"], before)
 

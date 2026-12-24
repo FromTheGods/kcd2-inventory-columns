@@ -179,6 +179,38 @@ class TheMod(unittest.TestCase):
         self.assertEqual(len(cr.mod_state(log)["errors"]), 1)
         self.assertIn("caught an error of its own", "\n".join(cr.describe(log)))
 
+    def test_the_system_details_written_at_the_start_are_not_a_crash(self):
+        # seen in game 2026-12-24: every log has this block near the top, crash or not
+        start = ("Local time is 00:13:23 12/24/26, system running for 17203 minutes\n"
+                 "32675MB physical memory installed, 12336MB available, 49058MB total page file, "
+                 "14253MB available page file\n")
+        quit_line = "CSystem::Quit invoked from thread 1 (main is 1), reason: WM_CLOSE, exit code: 0\n"
+        log = cr.parse_log(HEAD + start + "[InventoryColumns] 00:17:21 closed trader\n" + quit_line)
+        self.assertIsNone(log["crash_time"])
+        self.assertFalse(log["memory_at_crash"])
+        said = "\n".join(cr.describe(log))
+        self.assertIn("when the game started: 14253 MB of page file left", said)
+        self.assertNotIn("before the crash", said)
+        self.assertNotIn("minutes in", said)
+        crashed = cr.parse_log(HEAD + start + "=====\n*ERROR\n=====\nboom.boom.\n"
+                               "Local time is 01:13:23 12/24/26, system running for 17263 minutes\n"
+                               "32675MB physical memory installed, 900MB available, 49058MB total page file, "
+                               "1620MB available page file\n97 percent of memory in use\n")
+        self.assertEqual(crashed["crash_time"], "01:13:23")
+        self.assertTrue(crashed["memory_at_crash"])
+        self.assertIn("at the crash: 1620 MB of page file left", "\n".join(cr.describe(crashed)))
+
+    def test_mods_are_named_by_their_own_id_when_the_log_has_it(self):
+        mods = ("[Mod] 'c:/steam/workshop/content/1771300/3852185579/' supports game version 1.5.6, it will be enabled\n"
+                "[Mod] 'c:/steam/workshop/content/1771300/3831870275/' is not limited to any game version, it will be enabled\n")
+        ids = ("Loading lua init script for mod bulkforge ...\n"
+               "Loading lua init script for mod inventory_columns ...\n")
+        top = "Log Started at 2030-01-01  20:00:00\n"
+        self.assertIn("2 on (mod_order.txt not mentioned): bulkforge, inventory_columns",
+                      "\n".join(cr.describe(cr.parse_log(top + mods + ids))))
+        self.assertIn("2 on (mod_order.txt not mentioned): 3852185579, 3831870275",
+                      "\n".join(cr.describe(cr.parse_log(top + mods))))
+
     def test_a_quit_line_after_the_error_block_is_still_a_crash(self):
         text = (HEAD + "=====\n*ERROR\n=====\nboom.boom.\nLocal time is 22:01:06 12/23/26\n"
                 "CSystem::Quit invoked from thread 1 (main is 1), reason: fatal, exit code: 1\n")

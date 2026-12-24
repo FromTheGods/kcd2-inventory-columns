@@ -74,9 +74,9 @@ def parse_log(text):
     lines = text.splitlines()
     log = {
         "lines": len(lines), "started": None, "build": None, "version": None, "store": None,
-        "mods": [], "mod_order": None, "loads": 0, "saves": 0, "gpu_timeouts": 0,
+        "mods": [], "mod_ids": [], "mod_order": None, "loads": 0, "saves": 0, "gpu_timeouts": 0,
         "ending": "stops", "quit": None, "error": None, "error_line": None, "crash_time": None,
-        "memory": None, "page_file_free_mb": None, "clock_marks": [], "ours": [], "last": "",
+        "memory": None, "memory_at_crash": False, "page_file_free_mb": None, "clock_marks": [], "ours": [], "last": "",
     }
     for n, line in enumerate(lines, 1):
         if line.strip():
@@ -114,6 +114,12 @@ def parse_log(text):
         if m:
             log["mods"].append(re.split(r"[\\/]", m.group(1).rstrip("\\/"))[-1])
             continue
+        m = re.match(r"Loading lua init script for mod (\S+)", line)
+        if m:
+            # printed for every mod that is on, script or not, with the mod's own id (the folder
+            # of a Steam Workshop mod is only a number)
+            log["mod_ids"].append(m.group(1))
+            continue
         if line.startswith("[Mod]") and "mod_order.txt" in line:
             log["mod_order"] = "not found" not in line
             continue
@@ -134,12 +140,15 @@ def parse_log(text):
             said = [x.strip() for x in lines[n + 1:n + 4] if x.strip() and not x.startswith("====")]
             log["error"] = dedupe(said[0]) if said else ""
         else:
+            # The game writes its system details twice: when it starts, and again under the
+            # error when it crashes. Only the second is the time of the crash.
             m = re.match(r"Local time is (\d\d:\d\d:\d\d)", line)
-            if m:
+            if m and log["error_line"]:
                 log["crash_time"] = m.group(1)
             m = re.search(r"(\d+)MB available page file", line)
             if m:
                 log["page_file_free_mb"] = int(m.group(1))
+                log["memory_at_crash"] = bool(log["error_line"])
                 used = re.search(r"(\d+) percent of memory in use", line)
                 log["memory"] = int(used.group(1)) if used else None
     return log
@@ -293,10 +302,13 @@ def describe(log, dump=None, reported=None):
             f", {gap_seconds(log['started'][1], log['crash_time']) // 60} minutes in" if log["started"] else ""))
     if log["page_file_free_mb"] is not None:
         tight = log["page_file_free_mb"] < 2048
-        say(f"Memory:   {log['memory']}% in use, {log['page_file_free_mb']} MB of page file left"
+        when = "at the crash" if log["memory_at_crash"] else "when the game started"
+        used = f"{log['memory']}% in use, " if log["memory"] is not None else ""
+        say(f"Memory:   {when}: {used}{log['page_file_free_mb']} MB of page file left"
             + ("  <- nearly out; this alone can crash a game" if tight else ""))
     order = {True: "a mod_order.txt is in use", False: "no mod_order.txt", None: "mod_order.txt not mentioned"}
-    say(f"Mods:     {len(log['mods'])} on ({order[log['mod_order']]}): {', '.join(log['mods']) or 'none'}")
+    names = log["mod_ids"] if len(log["mod_ids"]) >= len(log["mods"]) else log["mods"]
+    say(f"Mods:     {len(names)} on ({order[log['mod_order']]}): {', '.join(names) or 'none'}")
     say(f"Saves:    {log['loads']} loaded, {log['saves']} written")
     say("")
     if not state["loaded"]:
