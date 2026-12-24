@@ -1,6 +1,15 @@
-INVENTORY COLUMNS  (version 0.11.1)
+INVENTORY COLUMNS  (version 0.12.0)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.12.0
+  - Nothing new to see in the game. This version is about finding the cause of crashes.
+  - The mod's lines in kcd.log now carry the time, say which of its screens is open
+    (inventory, trader, chest), and say when a run starts. If the mod's own script
+    hits an error, it writes a line with ERROR in it instead of failing silently.
+  - If your game crashes, please send kcd.log from the game's folder BEFORE you start
+    the game again (the next start begins a new one; the old one moves to the
+    logbackups folder). See "IF THE GAME CRASHES" below.
 
 NEW IN 0.11.1
   - Best protection and balanced now weigh leg armour with built-in feet against your
@@ -88,6 +97,17 @@ INSTALL
 
 REMOVE
   Delete the inventory_columns folder and restart the game. Saves are not touched.
+
+IF THE GAME CRASHES
+  It may or may not be this mod. These help find out:
+  1. Do not start the game again yet. Copy the file  kcd.log  from the game's folder
+     (Steam: right-click the game, Manage, Browse local files). If you already started
+     the game again, take the newest file in the  logbackups  folder instead.
+  2. If the game showed a "Crash Report" window, click "View Report Details" and
+     copy the text, or take a screenshot of it.
+  3. Send both with a note of what you were doing (which screen was open).
+  The lines the mod wrote start with [InventoryColumns]. They hold no personal data:
+  item names, numbers, the time of day.
 
 GOOD TO KNOW
   - Built for game version 1.5.6. After a game update the game switches the mod off

@@ -19,11 +19,13 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JAR = os.path.join(ROOT, "tools", "ffdec", "ffdec.jar")
 MOD_ID = "inventory_columns"
-VERSION = "0.11.1"
+VERSION = "0.12.0"
 # The game version the screen files were taken from. The manifest tells the game to load the mod
 # only on this version (and its hotfix letters), so after a game update the mod is switched off
 # instead of putting stale screens over new ones. Change it only after rebuilding from new files.
 GAME_VERSION = "1.5.6"
+# where the script holds the mod's version; replaced with VERSION when the mod is packed
+VERSION_MARK = "@VERSION@"
 # screen name -> source folder under src/ (ApseInventoryList: player inventory and traders;
 # ItemTransfer: chests and looting)
 SCREENS = {"ApseInventoryList": "list", "ItemTransfer": "transfer", "ApseCharacter": "character"}
@@ -201,7 +203,15 @@ def main():
         for name, path in built.items():
             z.write(path, f"Libs/UI/{name}.gfx")
         for src, dest in EXTRA_FILES.items():
-            z.write(os.path.join(ROOT, "src", *src.split("/")), dest)
+            path = os.path.join(ROOT, "src", *src.split("/"))
+            if src.endswith(".lua"):
+                # the script writes its version to the log when it loads: put the number in
+                with open(path, encoding="utf-8", newline="") as f:
+                    text = f.read()
+                assert text.count(VERSION_MARK) == 1, f"{src}: expected exactly one {VERSION_MARK}"
+                z.writestr(dest, text.replace(VERSION_MARK, VERSION))
+            else:
+                z.write(path, dest)
     print("packed:", pak, os.path.getsize(pak), "bytes")
     # the mod's own text (hover text for the auto equip controls). The game falls back to the
     # English pak for players on another language. File name must be <anything>_<modid>.xml.

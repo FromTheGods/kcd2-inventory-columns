@@ -395,6 +395,7 @@ function XsEquipGoal(goal, noWeapons)
       return undefined;
    }
    g_XsJob = {goal:goal,steps:0,tried:{},asked:{},ons:{},done:0,failed:0,phase:0,noWeapons:noWeapons == true,banned:{},startIds:{},createdAt:getTimer(),outfit:g_CurrentOutfit};
+   XsLog("start goal " + goal + " outfit " + g_CurrentOutfit);
    if(g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_ARMOUR)
    {
       g_Data.SetFilter(InvEnum.FILTER_ALL,_root.UpdateTabButtons);
@@ -528,9 +529,34 @@ function fc_xsEquip(goal)
    }
    XsEquipGoal(Number(goal),false);
 }
+function XsScreenName()
+{
+   // What the list is showing, for the log: the game uses this one list on several screens.
+   if(g_Mode == InvEnum.MODE_PLAYER)
+   {
+      return "inventory";
+   }
+   if(g_Mode == InvEnum.MODE_SHOP_PLAYER || g_Mode == InvEnum.MODE_SHOP_TRADER)
+   {
+      return "trader";
+   }
+   return "list" + g_Mode;
+}
 function XsAskPlayer()
 {
-   flash.external.ExternalInterface.call("onXsEvent","player",0);
+   // The list became active. The script answers with the player's strength and agility, and
+   // notes in the log which screen is up.
+   g_XsScreen = XsScreenName();
+   flash.external.ExternalInterface.call("onXsEvent","player:" + g_XsScreen,0);
+}
+function XsNoteIdle()
+{
+   // The list stopped being active (closed, or the cursor went to another panel). Named as it
+   // was when it became active, so the log's "open" and "closed" lines pair up.
+   if(g_XsScreen != undefined)
+   {
+      flash.external.ExternalInterface.call("onXsEvent","idle:" + g_XsScreen,0);
+   }
 }
 function XsAllStep()
 {
@@ -548,6 +574,7 @@ function XsAllStep()
    {
       clearInterval(g_XsAllTimer);
       g_XsAll = undefined;
+      XsLog("all three: stopped, the inventory is not active");
       return undefined;
    }
    var _loc2_ = _loc1_.index >= 3 ? _loc1_.home : _loc1_.index;
@@ -560,6 +587,7 @@ function XsAllStep()
             clearInterval(g_XsAllTimer);
             g_XsAll = undefined;
             XsSay("Could not switch outfits");
+            XsLog("all three: stopped, could not switch outfits");
             return undefined;
          }
          _loc1_.asks += 1;
@@ -575,6 +603,7 @@ function XsAllStep()
       clearInterval(g_XsAllTimer);
       g_XsAll = undefined;
       XsSay("All three outfits set");
+      XsLog("all three: done, back on outfit " + g_CurrentOutfit);
       return undefined;
    }
    if(_loc1_.started != _loc1_.index)
@@ -592,6 +621,7 @@ function XsAllStart()
       return undefined;
    }
    g_XsAll = {home:g_CurrentOutfit,index:0,started:-1,asks:0,askedAt:0};
+   XsLog("all three: start, home outfit " + g_CurrentOutfit);
    clearInterval(g_XsAllTimer);
    g_XsAllTimer = setInterval(XsAllStep,200);
    Audio.Play(Audio.APSE_SORT);

@@ -10,7 +10,8 @@
 //   2. Copy kcd.log (or just its "dump" lines) to  build/dumps/<any name>.txt
 //   3. node tests/planner/run.mjs   - local.test.mjs runs its tests on every file there
 //
-// Lines may carry whatever the game's log puts in front ("<12:00:01> [InventoryColumns] dump
+// Lines may carry whatever the game's log puts in front, and the clock time the mod writes since
+// 0.12.0 ("<12:00:01> [InventoryColumns] 12:00:01 dump
 // item ..."); lines without "dump " and lines starting with # are skipped.
 //
 //   dump begin outfit <0-2> str <n> agi <n> items <count>
@@ -34,7 +35,7 @@ import path from 'node:path';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Where real dumps live on a developer's machine. Never tracked (build/ is ignored). */
 export const LOCAL_DUMPS = path.resolve(HERE, '..', '..', 'build', 'dumps');
-const LINE = /(?:^\s*|\[InventoryColumns\] )dump (begin|imp|part|arch|item|end)(?: (.*))?$/;
+const LINE = /(?:^\s*|\[InventoryColumns\] (?:\d\d:\d\d:\d\d )?)dump (begin|imp|part|arch|item|end)(?: (.*))?$/;
 const ITEM = new RegExp('^id=(\\S+) kind=(\\S*) slot=(\\S+) arch=(\\S*) x=(\\S+) q=(\\S+) health=(\\S+) '
   + 'str=(\\S+) agi=(\\S+) wclass=(\\S+) stat=(\\S+) worn=(\\S+) name=(.*)$');
 export const NONE = -99999;

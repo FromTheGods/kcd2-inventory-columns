@@ -192,6 +192,7 @@ export class Game {
     this.log = [];        // what the mod sent to the log
     this.clicks = [];     // every double-click: { at, id, name, did: 'on' | 'off' | 'nothing', why, tookOff: [names] }
     this.asked = [];      // every other event the mod raised, in order
+    this.screens = [];    // ['open' | 'closed', screen name]: what the list told the script about itself
     this.unknown = [];    // calls out of the screen that the fake has no answer for
     this.focused = undefined;
     this.failedOnce = new Set();
@@ -392,8 +393,12 @@ export class Game {
       return;
     }
     this.asked.push(msg);
-    if (msg === 'player') {
+    if (msg === 'player' || msg.startsWith('player:')) {
+      // the list became active: the script notes which screen is up and sends the two numbers
+      this.screens.push(['open', msg.slice(7) || 'inventory']);
       this.g.fc_xsSetPlayer(this.fixture.str ?? 999, this.fixture.agi ?? 999);
+    } else if (msg.startsWith('idle:')) {
+      this.screens.push(['closed', msg.slice(5)]);
     } else if (msg === 'outfitnext') {
       if (this.lua.outfitSwitch) this.clock.after(this.lua.outfitDelayMs, () => this.switchOutfit((this.outfit + 1) % 3));
     } else if (msg.startsWith('stats:')) {
