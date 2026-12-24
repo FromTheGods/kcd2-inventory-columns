@@ -301,7 +301,8 @@ All of this ran in the game on 2026-12-07 on both test saves (F6 to F10, `xs_tes
 
 Every run writes lines starting `[InventoryColumns]` to `kcd.log`: the totals before, the plan
 slot by slot with each piece's numbers, refusals, the totals after, the verdict. A tester's
-`kcd.log` is the first thing to ask for.
+`kcd.log` is the first thing to ask for. Since 0.12.0 each line carries the clock time, and
+there are more of them: see "Logging, and reading a crash" below.
 
 Console command `xs_test_restore` (no key) runs best charisma and then acts as if the result
 were worse, to see the put-back path work. Seen working on the tester's save: every number came
@@ -459,6 +460,121 @@ be told from one that ignored the click, so every piece would be toggled twice. 
 1.5 s wait itself. How slow the real game can get is not known; on the two test saves a click
 shows well inside it.
 
+## Logging, and reading a crash (build 0.12.0, 2026-12-23)
+
+### Why
+
+On 2026-12-23 the game crashed on the Steam copy with the chest screen open, 71 minutes into a
+session, and a tester's game had crashed two days before. The old log lines could not say what
+the mod was doing at the time: they had no clock time, nothing marked a screen opening or
+closing, and an error inside the script would have left no line at all.
+
+### What the mod writes now
+
+Every line still starts `[InventoryColumns]`. Since 0.12.0 the script (`src/lua/inventory_columns.lua`)
+puts the computer's clock time after it:
+
+| Line | When |
+|---|---|
+| `HH:MM:SS loaded 0.12.0` | once, when the game loads the script. The version is written in by `build.py` (the script holds `@VERSION@`) |
+| `open inventory`, `open trader`, `open list<mode>` | the list became active. `<mode>` is the game's `InvEnum.MODE_` number for a screen with no name here |
+| `closed inventory` ... | the list stopped being active |
+| `open chest`, `closed chest` | the chest and loot screen (`ItemTransfer`) opened or closed |
+| `start goal N outfit M` | an auto equip run began (then the plan lines as before, then `done goal N: ...`) |
+| `all three: start ...`, `all three: done ...`, `all three: stopped, ...` | "Set all 3" began, and how it ended |
+| `outfit: asking the character panel for the next one` | "Set all 3" asked for an outfit switch |
+| `ERROR in <where>: <text>` | the script caught an error of its own |
+
+How it is wired, and why that way:
+
+- **The clock** is `os.date("%H:%M:%S")` inside `pcall`. The game's own scripts only ever call
+  `os.time`, so `os.date` is not proven to exist: if it does not, the lines carry no time and
+  the `loaded` line says so. **Check this in the first game test.** The game has a setting,
+  `log_IncludeTime`, that stamps every line of the log; the mod does not touch it, because it
+  would change the whole log for every player.
+- **Screen lines are written only on a change.** The list calls `XsAskPlayer` every time it
+  becomes active, which already raised one event (`player`) to get strength and agility. That
+  event now carries the screen name (`player:inventory`), so opening costs no extra event.
+  Going idle is one new event (`idle:<name>`), from one line added to the game's
+  `fc_deactivate`. The script remembers which screens are open and writes nothing when one
+  that is open "opens" again.
+- **The chest screen needed no change.** Its element file already declares `OnOpened` and
+  `OnClosed`, so the script just listens for them (`UIAction.RegisterElementListener` on
+  `ItemTransfer`). Not yet seen in game: if they never arrive, there are simply no chest lines.
+- **Errors**: everything the game calls in the script (`OnXsEvent`, `OnXsTransferEvent`,
+  `Equip`) runs inside `guard`, a `pcall` that writes `ERROR in <where>: <text>`. All 41 logs
+  on the test PC hold not one script error line, so what the game itself writes for one is
+  not known; with `guard` it does not matter.
+- **Few events on purpose.** Each event from a screen to the script makes script objects, and
+  both crashes were in the game's script engine. A session adds two events per time a list is
+  opened and closed, and nothing per frame.
+
+What this cannot do: the script cannot write a file of its own (no `io` use anywhere in the
+game's scripts), and it gets no call when the game is about to crash. A crash is found
+afterwards, from the log.
+
+### Its tests
+
+- `tests/test_lua_script.py` runs the real script in Lua 5.1 with a made-up `System`, `UIAction`
+  and `player`, and checks every line it writes: the screens, the clock, a game with no clock,
+  an error inside it, a listener the game refuses. It needs a Lua 5.1 on the PATH and is skipped
+  without one; the `lua` check on GitHub installs it and fails if it is missing.
+- `tests/planner/logging.test.mjs` checks the screen side (which message is sent when, the
+  `start` and `all three` lines) and that the script, the screen and `crash_report.py` still
+  use the same words.
+
+### How a session ended
+
+Read the whole `kcd.log`, not just the end:
+
+1. A line that is exactly `*ERROR` (between two `=====` lines): the game stopped itself with an
+   error. The next line is the error text (printed twice, run together), then system details,
+   among them `Local time is HH:MM:SS`.
+2. Else the last line holds `CSystem::Quit invoked ... exit code: 0`: a normal quit. The
+   `reason:` is `C_UISaveLoad::ExitGame()` from the menu, or `WM_CLOSE` when the window was closed.
+3. Else the log just stops: the game was killed, the power went, or it crashed too hard to
+   write. No example yet (40 old logs on the test PC: 36 menu quits, 4 window closes).
+
+`Loading lua init script for mod X` is printed for every mod, script or not. The log is flushed
+as it goes: on 2026-12-23 the mod's last line was right above the error.
+
+### The tool
+
+`python -I tools/scripts/crash_report.py [kcd.log] [--dump file.dmp] [--report file]` prints how
+the session ended, the build, the mods, the saves, and what the mod last wrote (time, screen
+open, run in progress, errors it caught). `--scan <folder>` gives one line per log in a folder.
+With no arguments it looks for the Steam copy's log. It has its own tests
+(`tests/test_crash_report.py`) and never needs the game.
+
+`--dump` reads the small crash dump (minidump) and `--report` the crash reporter's text (the
+`.xml` or `bugsplat_*.log` a tester can send). Both give addresses inside the game, which the
+tool matches against the places below.
+
+Where the dump is: the crash reporter writes it to the Windows temp folder as
+`Kingdom Come: Deliverance II<random>.dmp`. A colon cannot be in a file name, so it lands as a
+hidden part (an "alternate data stream") of a file named `Kingdom Come`. The `bugsplat_*.log`
+beside it gives the full name. `type` and Explorer do not show it; Python opens it by that
+full name.
+
+### The two crashes so far (game 1.5.6, build `release_1_5_1308617_856`)
+
+Addresses are offsets into `WHGame.dll`. The crash reporter's own numbers (`MFA: WHGame!00713aca`)
+are 0x1000 lower than the real offset: checked on a Windows function whose real offset is known.
+
+| Where | What it is | Seen |
+|---|---|---|
+| `0x715EF0` to `0x715F58` | the game frees a script table (`CScriptTable::Release`). Counter already at "freed": it stops itself with `Attempt to Release already released script table` | 2026-12-23, Steam copy, chest screen open, on a background thread, 71 minutes in |
+| `0x714A70` to `0x714C61` | the game calls a script function (Lua's `luaD_precall`) that was already freed, and reads bad memory | 2026-12-21, a tester's Steam copy, no log sent |
+
+Both are the script engine using something after it was freed, and the two functions sit next
+to each other in the game. Nothing proves the mod is the cause: of the mods on both PCs this
+is the only one known to carry a script, which makes it the first suspect, no more. None of
+the 40 earlier sessions on the test PC crashed. The table in `crash_report.py` (`KNOWN`) holds
+these two places; add a row when a new one is understood. Addresses change with every game
+build, so a row is tied to the build name.
+
+Still to do: try to make it happen on the test PC with only this mod on, then with it off.
+
 ## Traps
 
 - Only import scripts that round-trip cleanly. `InvEnum.as` and `TextExtension.as` decompile to
@@ -474,6 +590,8 @@ shows well inside it.
 - The game's log is `Content\%user%\logbackups\kcd Build(0) <date>.log` under the install folder
   (`C:\XboxGames\Kingdom Come- Deliverance II`), written when the next run starts. The script's
   lines start with `[InventoryColumns]`.
+  On the Steam copy the running session's log is `kcd.log` in the game's folder, and the
+  older ones are in `logbackups` beside it.
 - Flash key events never reach the list, even with `keyevents="1"` on the element. Keys go through
   the script's `bind` instead. Unbound text passed to the tooltip event shows with an `@` before
   each word, so tooltips must be localisation keys.

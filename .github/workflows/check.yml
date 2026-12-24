@@ -91,3 +91,7 @@ jobs:
           exit 1
       - name: Lua syntax of the mod's script
         run: luac5.1 -p src/lua/*.lua
+      - name: The script, run with a stand-in for the game
+        env:
+          XS_NEED_LUA: "1"   # no Lua found is a failure here, not a skipped test
+        run: python3 -I -m unittest discover -s tests -p "test_lua_script.py" -v
