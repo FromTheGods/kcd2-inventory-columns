@@ -716,10 +716,13 @@ The add-on holds only the two screens. The script, the screen definitions, the c
 screen and the text come from the main mod, so nothing is in the game twice. It carries the
 main mod's version and must match it: its screens call that version's script.
 
-**Not released, and not to be released yet.** Engine Tweaks' page asks that nobody modify its
-files without permission (the source is MIT: `tkhquang/KCD2Tools` on GitHub, folder
-`EngineTweaks`). The author was asked by private message on Nexus on 2026-12-24 and has not
-answered. Nothing of this build is published before the author says yes.
+**Released with the author's yes.** Engine Tweaks' page asks that nobody modify its files
+without permission (the source is MIT: `tkhquang/KCD2Tools` on GitHub, folder
+`EngineTweaks`). The author was asked by private message on Nexus on 2026-12-24 and said yes
+the same day, on one condition: a clickable link to Engine Tweaks. The link is in the
+description's Compatibility and Credits sections and in the add-on's readme; keep it there.
+The add-on is an optional file on the Nexus page only (Engine Tweaks is not on the Workshop),
+and is posted again with every new version of the main file.
 
 **What Engine Tweaks changes in the scripts** (its two files exported with FFDec and compared
 with the game's, gfx from commit `2dde71f`):
@@ -766,17 +769,19 @@ three combined scripts decompile with both mods' functions in them. Our lines in
 `inventory_columns_et`. The inventory showed all seven columns with their numbers, the auto
 equip buttons and "Set all 3"; a chest showed the charisma column with its numbers; the log
 had `open inventory` and `open chest` and no script error. So Engine Tweaks' short paths for
-filling the list (`FillFromArray`, `ChangeChild`) do reach our numbers.
+filling the list (`FillFromArray`, `ChangeChild`) do reach our numbers. A later run the same
+day, with the add-on as `build.py` makes it: sorting by charisma and by stab reorders the
+list, and best charisma (F7) changed 15 pieces, none refused, charisma 10.33 to 30 by the
+game's own total, the list redrawn right after.
 
 **Not checked.**
 
-- The run was without Engine Tweaks' program part (a DLL loaded by KCSE): only its screens
+- The runs were without Engine Tweaks' program part (a DLL loaded by KCSE): only its screens
   were on. In an earlier run KCSE itself loaded but never looked for plugins (its log stopped
   after the first line), reason unknown. The screens do not call that program, but the pair
-  has not been seen running together.
-- Auto equip was not run. It changes many items in a row, and with Engine Tweaks a changed
-  row is redrawn alone.
-- Sorting by one of our columns, and the trader screen.
+  has not been seen running together. The page and the readme say so.
+- The trader screen (no trader near the saves used). It is the same screen file as the
+  inventory.
 
 **Upkeep.** A new Engine Tweaks version: put its two files and their export in `vanilla/et/`,
 run `apply_patches.py`; a patch that no longer fits is redone as in `docs/GAME-UPDATE.md`

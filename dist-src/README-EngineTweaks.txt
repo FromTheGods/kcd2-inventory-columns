@@ -1,7 +1,8 @@
 INVENTORY COLUMNS FOR ENGINE TWEAKS  (add-on)
 For Kingdom Come: Deliverance II, game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
-Built on the two item list files of Engine Tweaks by tkhquang.
+Built on the two item list files of Engine Tweaks by tkhquang, with permission:
+https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975
 
 WHAT IT IS FOR
   Inventory Columns and Engine Tweaks both replace the game's two item list screens.
@@ -28,6 +29,11 @@ UPDATE
 
 REMOVE
   Delete the inventory_columns_et folder. Both mods stay as they were.
+
+TESTED
+  With Engine Tweaks 0.1.0 on Steam: the columns, sorting by them, the chest screen and
+  auto equip, with Engine Tweaks' list screens on. Not yet with its KCSE plugin running.
+  If something is off with the plugin on, please report it on the Inventory Columns page.
 
 IF THE COLUMNS DO NOT SHOW
   Look in kcd.log in the game's folder for the lines that say a pak "is opened".

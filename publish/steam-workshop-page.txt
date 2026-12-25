@@ -81,7 +81,8 @@ Not on Steam? The same mod is on Nexus Mods for PC Game Pass, Epic and GOG: http
 [h2]Compatibility[/h2]
 [list]
 [*][b]Game version 1.5.6 only.[/b] After a game update the game switches the mod off by itself until a new version is posted. Nothing breaks; the inventory just looks normal again.
-[*]Conflicts with mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
+[*][b]Engine Tweaks:[/b] if you also run Engine Tweaks (a Nexus mod), the game shows its lists and this mod's columns and buttons are gone. To get both, add the small file "Inventory Columns for Engine Tweaks" from this mod's Nexus page (Files tab, optional files): https://www.nexusmods.com/kingdomcomedeliverance2/mods/4127
+[*]Conflicts with other mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
 [*]Fine with mods that only rename or re-sort items.
 [*]Not tested with a controller.
 [/list]
