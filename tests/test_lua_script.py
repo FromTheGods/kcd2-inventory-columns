@@ -501,6 +501,18 @@ class Script(unittest.TestCase):
             self.assertEqual(self.sent(calls)[-1], "ApseInventoryList 3 127,0", bad)
             self.assertFalse([line for line in lines if "ERROR" in line], bad)
 
+    def test_what_was_kept_is_read_even_when_the_settings_commands_cannot_be_made(self):
+        # the panel does not need the commands, so a start without them must not lose the choice
+        log, calls = self.run_script(
+            before='BREAK.AddCCommand = true STORE["%USER%/inventory_columns.xml"] = { columns = 9, buttons = 0 }',
+            after='list("options") list("set:9:1")')
+        lines = self.no_clock(log)
+        self.assertIn("ERROR in Init: the settings commands were not set up", lines)
+        self.assertIn("settings: columns charisma noise, buttons off", lines)
+        self.assertEqual(self.sent(calls)[0], "ApseInventoryList 3 9,0")
+        self.assertEqual(self.saves(calls), ["9,1"])
+        self.assertNotIn("exec exec inventory_columns.cfg", calls, "its lines are commands the game does not have")
+
     def test_a_kept_file_that_is_no_table_counts_as_none(self):
         log, calls = self.run_script(before='STORE["%USER%/inventory_columns.xml"] = "junk"',
                                      after='list("options")')

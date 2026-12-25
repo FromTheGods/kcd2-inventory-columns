@@ -397,14 +397,15 @@ function InventoryColumns:Init()
     end)
     if not set then
         log("ERROR in Init: the settings commands were not set up")
-        return
     end
-    -- The player's own settings, as kept the last time one changed. Only with nothing kept yet is
-    -- the file of build 0.13.0 read: the game runs its lines as console commands, and those keep
-    -- what they set, so from then on the kept settings are the ones that count. No file of either
-    -- kind is the usual case and writes nothing. (The game's scripts cannot read a loose file
-    -- themselves; "exec" can, from the game's folder: seen in game 1.5.6, 2026-12-24.)
-    if not loadStore() then
+    -- The player's own settings, as kept the last time one changed. They do not need the
+    -- commands: the panel sets them too. Only with nothing kept yet is the file of build 0.13.0
+    -- read: the game runs its lines as console commands (so only when there are such commands),
+    -- and those keep what they set, so from then on the kept settings are the ones that count.
+    -- No file of either kind is the usual case and writes nothing. (The game's scripts cannot
+    -- read a loose file themselves; "exec" can, from the game's folder: seen in game 1.5.6,
+    -- 2026-12-24.)
+    if not loadStore() and set then
         pcall(function() System.ExecuteCommand("exec " .. SETTINGS_FILE) end)
     end
     if settings.columns ~= ALL_COLUMNS or settings.buttons ~= 1 then
