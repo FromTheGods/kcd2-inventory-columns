@@ -85,7 +85,7 @@ To remove the mod, delete the folder. Saves are not touched.
 [size=4][b]Compatibility[/b][/size]
 [list]
 [*][b]Game version 1.5.6 only.[/b] After a game update the game switches the mod off by itself until a new version is posted. Nothing breaks; the inventory just looks normal again.
-[*][b]Engine Tweaks:[/b] works together with [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975]Engine Tweaks[/url] if you also install the optional file [b]Inventory Columns for Engine Tweaks[/b] from the Files tab (this applies to Steam Workshop subscribers too). Without it the game shows Engine Tweaks' lists, and this mod's columns and buttons are gone. Tested with Engine Tweaks 0.1.0 and its list screens; not yet with its KCSE plugin running.
+[*][b]Engine Tweaks:[/b] works together with [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975]Engine Tweaks[/url] if you also install the optional file [b]Inventory Columns for Engine Tweaks[/b] from the Files tab (this applies to Steam Workshop subscribers too). Without it the game shows Engine Tweaks' lists, and this mod's columns and buttons are gone. Tested with Engine Tweaks 0.1.0, with its KCSE plugin running.
 [*]Conflicts with other mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
 [*]Fine with mods that only rename or re-sort items.
 [*]Tested on PC Game Pass and Steam. Not tested on Epic or GOG, or with a controller.

@@ -32,8 +32,9 @@ REMOVE
 
 TESTED
   With Engine Tweaks 0.1.0 on Steam: the columns, sorting by them, the chest screen and
-  auto equip, with Engine Tweaks' list screens on. Not yet with its KCSE plugin running.
-  If something is off with the plugin on, please report it on the Inventory Columns page.
+  auto equip, with Engine Tweaks' list screens and its KCSE plugin running.
+  Not tested: the trader screen. If something is off, please report it on the Inventory
+  Columns page.
 
 IF THE COLUMNS DO NOT SHOW
   Look in kcd.log in the game's folder for the lines that say a pak "is opened".
