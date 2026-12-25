@@ -31,6 +31,13 @@ VERSION_MARK = "@VERSION@"
 SCREENS = {"ApseInventoryList": "list", "ItemTransfer": "transfer", "ApseCharacter": "character"}
 # screens whose build also takes the shared row, data and sort classes
 SHARED = ("list", "transfer")
+# The second build, `--engine-tweaks`: the same mod made on top of the two screen files of the
+# Engine Tweaks mod (Nexus mod 3975) in place of the game's, for players who run both. Its base
+# files are in vanilla/et/ (ui/ and as/, laid out like vanilla/), and the three scripts both mods
+# change are in src/et/, rebuilt from patches/et/ like the rest of src/. See docs/NOTES.md.
+ET_FLAG = "--engine-tweaks"
+ET_SCREENS = ("ApseInventoryList", "ItemTransfer")
+ET_VERSION_TAIL = "-et"
 # other files shipped as they are: source under src/ -> path inside the pak
 EXTRA_FILES = {
     # the game's own element definition with key events switched on, one function and one event added
@@ -96,7 +103,12 @@ def ours_files():
             for d, _dirs, names in os.walk(top) for n in names}
 
 
-def stage(src_name, stage_dir, used):
+def base_dir(name, et):
+    """The folder a screen's base files come from: the game's, or Engine Tweaks' for its two."""
+    return os.path.join(ROOT, "vanilla", "et") if et and name in ET_SCREENS else os.path.join(ROOT, "vanilla")
+
+
+def stage(src_name, stage_dir, used, et=False):
     """Copy a screen's scripts to stage_dir, ready for FFDec. Returns the scripts staged.
 
     Our own code is put in where the patched game scripts hold a marker line: the files under
@@ -110,6 +122,12 @@ def stage(src_name, stage_dir, used):
         shutil.copytree(os.path.join(ROOT, "src", "shared", "scripts"), os.path.join(stage_dir, "scripts"))
     shutil.copytree(os.path.join(ROOT, "src", src_name, "scripts"), os.path.join(stage_dir, "scripts"),
                     dirs_exist_ok=True)
+    if et:
+        # the scripts both mods change: Engine Tweaks' own with our lines in them
+        for part in (("shared",) if src_name in SHARED else ()) + (src_name,):
+            over = os.path.join(ROOT, "src", "et", part, "scripts")
+            if os.path.isdir(over):
+                shutil.copytree(over, os.path.join(stage_dir, "scripts"), dirs_exist_ok=True)
     staged = [os.path.join(d, n) for d, _dirs, names in os.walk(os.path.join(stage_dir, "scripts")) for n in names]
     for path in staged:
         with open(path, encoding="utf-8", newline="") as f:
@@ -120,13 +138,15 @@ def stage(src_name, stage_dir, used):
                 f.write(spliced)
             used.update(files)
     if src_name in SHARED:
-        snippet = open(os.path.join(ROOT, "src", "generated", "XsData.snippet"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, "src", "generated", "XsData.snippet"), encoding="utf-8") as f:
+            snippet = f.read()
         # every table the mod reads; a snippet from an older gen_stats.py lacks the newer ones
         for table in ("XS_DATA", "XS_ARCH", "XS_IMP", "XS_PART"):
             assert f"static var {table} =" in snippet, (
                 f"src/generated/XsData.snippet has no {table}: run tools/scripts/gen_stats.py again")
         item = os.path.join(stage_dir, "scripts", "__Packages", "InventoryItem.as")
-        text = open(item, encoding="utf-8").read()
+        with open(item, encoding="utf-8") as f:
+            text = f.read()
         assert text.count("/*XS_DATA*/") == 1, "marker missing in InventoryItem.as"
         with open(item, "w", encoding="utf-8", newline="\n") as f:
             f.write(text.replace("/*XS_DATA*/", snippet.rstrip("\n")))
@@ -153,10 +173,11 @@ def same_code(a, b):
     return code(a) == code(b)
 
 
-def build_screen(name, src_name, work, used):
+def build_screen(name, src_name, work, used, et=False):
     stage_dir = os.path.join(work, "stage", src_name)
-    changed = stage(src_name, stage_dir, used)
-    vanilla = os.path.join(ROOT, "vanilla", "ui", name + ".gfx")
+    changed = stage(src_name, stage_dir, used, et and name in ET_SCREENS)
+    vanilla = os.path.join(base_dir(name, et), "ui", name + ".gfx")
+    assert os.path.isfile(vanilla), f"base file missing: {vanilla}"
     swf_in = os.path.join(work, name + ".swf")
     gfx_out = os.path.join(work, name + ".gfx")
     shutil.copyfile(vanilla, swf_in)
@@ -167,7 +188,7 @@ def build_screen(name, src_name, work, used):
     if os.path.exists(check):
         shutil.rmtree(check)
     run(["-format", "script:as", "-export", "script", check, gfx_out])
-    vdir = os.path.join(ROOT, "vanilla", "as", name, "scripts")
+    vdir = os.path.join(base_dir(name, et), "as", name, "scripts")
     cdir = os.path.join(check, "scripts")
     drift = []
     for d, _dirs, names in os.walk(vdir):
@@ -187,14 +208,16 @@ def build_screen(name, src_name, work, used):
 
 
 def main():
-    work = os.path.join(ROOT, "build", "work")
+    et = ET_FLAG in sys.argv
+    version = VERSION + (ET_VERSION_TAIL if et else "")
+    work = os.path.join(ROOT, "build", "work-et" if et else "work")
     os.makedirs(work, exist_ok=True)
     used = set()
-    built = {name: build_screen(name, src, work, used) for name, src in SCREENS.items()}
+    built = {name: build_screen(name, src, work, used, et) for name, src in SCREENS.items()}
     unused = ours_files() - used
     assert not unused, f"files under src/ours that no marker line asks for: {sorted(unused)}"
     print(f"our own code: {len(used)} files from src/ours spliced in")
-    mod = os.path.join(ROOT, "build", "mod", MOD_ID)
+    mod = os.path.join(ROOT, "build", "mod-et" if et else "mod", MOD_ID)
     if os.path.exists(mod):
         shutil.rmtree(mod)
     os.makedirs(os.path.join(mod, "Data"))
@@ -211,7 +234,7 @@ def main():
                 with open(path, encoding="utf-8", newline="") as f:
                     text = f.read()
                 assert text.count(VERSION_MARK) == 1, f"{src}: expected exactly one {VERSION_MARK}"
-                z.writestr(dest, text.replace(VERSION_MARK, VERSION))
+                z.writestr(dest, text.replace(VERSION_MARK, version))
             else:
                 z.write(path, dest)
     print("packed:", pak, os.path.getsize(pak), "bytes")
@@ -223,7 +246,7 @@ def main():
     if "--dist" in sys.argv:
         dist = os.path.join(ROOT, "dist")
         os.makedirs(dist, exist_ok=True)
-        zpath = os.path.join(dist, f"InventoryColumns-{VERSION}.zip")
+        zpath = os.path.join(dist, f"InventoryColumns-{VERSION}{'-for-EngineTweaks' if et else ''}.zip")
         with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(os.path.join(ROOT, "dist-src", "README.txt"), "README.txt")
             for d, _dirs, names in os.walk(mod):

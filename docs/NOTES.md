@@ -691,6 +691,70 @@ Deliverance II\Content`, and whether `exec` finds the file there is not tried.
 **Left as it is.** On the chest screen the hover text of the column stays the old one after a
 click steps it, until the mouse leaves and comes back (it was so before this build).
 
+## A build that sits on top of Engine Tweaks (2026-12-24)
+
+Engine Tweaks (Nexus mod 3975, by tkhquang, 0.1.0) makes the big lists faster. It does it by
+replacing the same two screen files this mod replaces, `Libs/UI/ApseInventoryList.gfx` and
+`Libs/UI/ItemTransfer.gfx`, so a player gets one mod's screens or the other's. A player asked
+for both. `python -I build.py --engine-tweaks` makes this mod on top of Engine Tweaks' two
+files in place of the game's: its speed changes stay, our columns and auto equip go in.
+
+**Not released, and not to be released yet.** Engine Tweaks' page asks that nobody modify its
+files without permission (the source is MIT: `tkhquang/KCD2Tools` on GitHub, folder
+`EngineTweaks`). The author has not been asked. Nothing of this build is published before the
+author says yes.
+
+**What Engine Tweaks changes in the scripts** (its two files exported with FFDec and compared
+with the game's, gfx from commit `2dde71f`):
+
+| Script | Its change | Ours in the same script |
+|---|---|---|
+| `InventoryData.as` | fills the list without a function call per item, redraws one changed row, works out headings late | the sort by a column, which sorts are offered. Other functions: no clash |
+| `InventoryItem.as` | remembers translated names, category ids and equip order | our key is taken before the name is translated and `XsApply` runs after: three lines, placed around its block |
+| `Dictionary.as`, `TreeData.as` | faster lists | none: we do not touch them |
+| `ItemTransfer` main script | money updated once after many moves | our column header: no clash |
+
+`ItemView.as`, the inventory's main script and the character screen are not changed by Engine
+Tweaks, so the build uses the same `src/` files as the main one for those.
+
+**How it is laid out.** Like the main build, one level down:
+
+- `vanilla/et/ui/` holds Engine Tweaks' two `.gfx`, `vanilla/et/as/<Screen>/scripts/` their
+  FFDec export. Not in the repository, like the rest of `vanilla/`.
+- `src/et/shared/scripts/__Packages/InventoryData.as`, `InventoryItem.as` and
+  `src/et/transfer/scripts/frame_1/DoAction.as` are Engine Tweaks' scripts with our lines in
+  them. They are rebuilt from `patches/et/` by `apply_patches.py`, and `make_patches.py`
+  writes those patches (`MAPPING` lists the three). The patches hold our lines only.
+- A checkout with no `vanilla/et/` folder skips all of this: `apply_patches.py` says
+  `skipped`, `make_patches.py` leaves the three patches as they are, and the main build never
+  reads them (`OPTIONAL_BASE` in both tools).
+- Each file under `src/ours/` is built in once per build, so the rule "asked for once" counts
+  the main build and this one apart.
+- The build puts the `et/` scripts over the main ones for the two screens, imports them into
+  Engine Tweaks' files, and checks as always that every script it did not touch still
+  decompiles the same, here against Engine Tweaks' export. Output: `build\mod-et\`, and with
+  `--dist` the zip `InventoryColumns-<version>-for-EngineTweaks.zip`. The log line says
+  `loaded <version>-et`.
+
+**Checked.** The build runs clean: 4 scripts replaced in each of the two screens, all others
+unchanged (so Engine Tweaks' `Dictionary.as` and `TreeData.as` are in it as they were), and the
+three combined scripts decompile with both mods' functions in them. Our lines in the three
+`et/` patches are the same lines as in the main patches.
+
+**Not checked: it has never run in the game.** Engine Tweaks needs its own program part (a
+DLL loaded by KCSE) installed by hand, which was not done. Open until someone runs it:
+
+- whether the game takes this mod's screen files or Engine Tweaks' when both are on (load
+  order). This build has to win;
+- Engine Tweaks fills and redraws the list by its own short paths (`FillFromArray`,
+  `ChangeChild`). Both still go through the item's `m_SetDataFunc`, where our numbers are set,
+  so the columns should fill. Not seen;
+- auto equip changes many items in a row; with Engine Tweaks a changed row is redrawn alone.
+
+**Upkeep.** A new Engine Tweaks version: put its two files and their export in `vanilla/et/`,
+run `apply_patches.py`; a patch that no longer fits is redone as in `docs/GAME-UPDATE.md`
+section 4. A game update needs Engine Tweaks to update first.
+
 ## Hearing about new comments (2026-12-24)
 
 Two comments sat on the Nexus page for up to twelve days before the author saw them. Neither
