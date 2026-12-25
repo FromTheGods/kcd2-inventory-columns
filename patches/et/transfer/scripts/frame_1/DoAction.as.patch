@@ -1,0 +1,33 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: et/transfer/scripts/frame_1/DoAction.as
+vanilla: et/as/ItemTransfer/scripts/frame_1/DoAction.as
+vanilla-sha256: 884e27f09588970b6f2ac4ac4c789b812bc668d37883c826f5e5d6bc3611e9d1
+vanilla-bytes: 29516
+vanilla-lines: 883
+result-sha256: 8b0a6e0c33ade17867f7b9077b49a2592ffb24be260b71fa9013c9ff17fe3447
+result-bytes: 29950
+result-lines: 898
+result-bom: no
+result-eol: crlf
+---
+@ -28,0 +28,1
++   XsShowHeaders();
+@ -410,0 +411,1
++   XsInitHeaders();
+@ -502,0 +504,1
++/*XS_OURS:transfer/headers.as*/
+@ -514,0 +517,12
++   var _loc2_;
++   if(newSort >= 16)
++   {
++      _loc2_ = Math.floor((newSort - 16) / 2);
++      if(_loc2_ != g_XsShown)
++      {
++         g_XsShown = _loc2_;
++         XsLabels();
++         GetData(Number(idx) != InvEnum.TRANSFER_IDX_FIRST ? InvEnum.TRANSFER_IDX_FIRST : InvEnum.TRANSFER_IDX_SECOND).DataChanged();
++      }
++   }
++   XsMark(idx,newSort);

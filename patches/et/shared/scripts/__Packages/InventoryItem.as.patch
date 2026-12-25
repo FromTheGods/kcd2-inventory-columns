@@ -1,0 +1,20 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: et/shared/scripts/__Packages/InventoryItem.as
+vanilla: et/as/ApseInventoryList/scripts/__Packages/InventoryItem.as
+vanilla-sha256: c097bb3b9aec93e5d556b834dfe2c4c240a490d8d1a0f479aded108811776061
+vanilla-bytes: 5992
+vanilla-lines: 196
+result-sha256: cc45a678b90c891293b86d893f85b4bc0b1fce5fd1ea565ba0905ca133580d47
+result-bytes: 6095
+result-lines: 199
+result-bom: no
+result-eol: crlf
+---
+@ -44,0 +44,1
++/*XS_OURS:shared/InventoryItem.members.as*/
+@ -122,0 +123,1
++      var xsKey = this.Name;
+@ -143,0 +145,1
++      this.XsApply(xsKey);
