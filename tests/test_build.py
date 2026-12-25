@@ -92,6 +92,15 @@ class Packing(unittest.TestCase):
             with open(path, "wb") as f:
                 f.write(b"CFX " + name.encode())
             self.built[name] = path
+        # the files the main mod ships beside its screens: made up here, since a checkout
+        # without the game's files has no src/uielements
+        self.addCleanup(setattr, build, "ROOT", build.ROOT)
+        build.ROOT = os.path.join(self.out, "root")
+        for src in list(build.EXTRA_FILES) + [f"localization/text__{build.MOD_ID}.xml"]:
+            path = os.path.join(build.ROOT, "src", *src.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(f'version = "{build.VERSION_MARK}"\n' if src.endswith(".lua") else "made up\n")
 
     def packed(self, et):
         names = build.ET_SCREENS if et else build.SCREENS
