@@ -6,6 +6,7 @@ pack it as a mod.
 
 Run:  python -I build.py            (build only)
       python -I build.py --install  (build, then copy into Documents\\kingdomcome_mods)
+      python -I build.py --engine-tweaks  (build the add-on for players who run Engine Tweaks too)
 """
 import filecmp
 import importlib.util
@@ -31,13 +32,19 @@ VERSION_MARK = "@VERSION@"
 SCREENS = {"ApseInventoryList": "list", "ItemTransfer": "transfer", "ApseCharacter": "character"}
 # screens whose build also takes the shared row, data and sort classes
 SHARED = ("list", "transfer")
-# The second build, `--engine-tweaks`: the same mod made on top of the two screen files of the
-# Engine Tweaks mod (Nexus mod 3975) in place of the game's, for players who run both. Its base
-# files are in vanilla/et/ (ui/ and as/, laid out like vanilla/), and the three scripts both mods
-# change are in src/et/, rebuilt from patches/et/ like the rest of src/. See docs/NOTES.md.
+# The second build, `--engine-tweaks`: an add-on for players who run the Engine Tweaks mod (Nexus
+# mod 3975) too. It is a second small mod that holds only the two screen files both mods replace,
+# made on top of Engine Tweaks' files in place of the game's, and it is installed beside both.
+# Their base files are in vanilla/et/ (ui/ and as/, laid out like vanilla/), and the three scripts
+# both mods change are in src/et/, rebuilt from patches/et/ like the rest of src/. See docs/NOTES.md.
 ET_FLAG = "--engine-tweaks"
 ET_SCREENS = ("ApseInventoryList", "ItemTransfer")
-ET_VERSION_TAIL = "-et"
+# For a file in two mods the game uses the one it opened last. kcd.log: the Steam Workshop mods
+# are opened first, then the Mods folder, "in alphabetical order" unless there is a
+# Mods/mod_order.txt. So this name is made to sort after both "engine_tweaks" and MOD_ID, and the
+# add-on's screens are the ones shown.
+ET_MOD_ID = MOD_ID + "_et"
+ET_BEATS = ("engine_tweaks", MOD_ID)
 # other files shipped as they are: source under src/ -> path inside the pak
 EXTRA_FILES = {
     # the game's own element definition with key events switched on, one function and one event added
@@ -51,22 +58,32 @@ EXTRA_FILES = {
     # Scripts/Startup: registering a UI element listener that early crashes the game at launch.
     "lua/inventory_columns.lua": f"Scripts/mods/{MOD_ID}.lua",
 }
-MANIFEST = f"""<?xml version="1.0" encoding="utf-8"?>
+MANIFEST_SHAPE = """<?xml version="1.0" encoding="utf-8"?>
 <kcd_mod>
   <info>
-    <name>Inventory Columns</name>
-    <modid>{MOD_ID}</modid>
-    <description>Adds sortable charisma, conspicuousness, visibility, noise, stab, slash and blunt columns to the inventory list, and auto equip buttons.</description>
+    <name>{name}</name>
+    <modid>{modid}</modid>
+    <description>{description}</description>
     <author>FromTheGods</author>
-    <version>{VERSION}</version>
-    <created_on>2026-12-05</created_on>
+    <version>{version}</version>
+    <created_on>{created}</created_on>
     <modifies_level>false</modifies_level>
   </info>
   <supports>
-    <kcd_version>{GAME_VERSION}*</kcd_version>
+    <kcd_version>{game}*</kcd_version>
   </supports>
 </kcd_mod>
 """
+MANIFEST = MANIFEST_SHAPE.format(
+    name="Inventory Columns", modid=MOD_ID, version=VERSION, created="2026-12-05", game=GAME_VERSION,
+    description="Adds sortable charisma, conspicuousness, visibility, noise, stab, slash and blunt columns "
+                "to the inventory list, and auto equip buttons.")
+# the add-on carries the main mod's version: its screens call the script and definitions of that version
+ET_MANIFEST = MANIFEST_SHAPE.format(
+    name="Inventory Columns for Engine Tweaks", modid=ET_MOD_ID, version=VERSION, created="2026-12-24",
+    game=GAME_VERSION,
+    description=f"Add-on. The Inventory Columns screens made on top of the Engine Tweaks screens. Needs "
+                f"Inventory Columns {VERSION} and Engine Tweaks.")
 
 
 def load_tool(name):
@@ -207,55 +224,73 @@ def build_screen(name, src_name, work, used, et=False):
     return gfx_out
 
 
-def main():
-    et = ET_FLAG in sys.argv
-    version = VERSION + (ET_VERSION_TAIL if et else "")
-    work = os.path.join(ROOT, "build", "work-et" if et else "work")
-    os.makedirs(work, exist_ok=True)
-    used = set()
-    built = {name: build_screen(name, src, work, used, et) for name, src in SCREENS.items()}
-    unused = ours_files() - used
-    assert not unused, f"files under src/ours that no marker line asks for: {sorted(unused)}"
-    print(f"our own code: {len(used)} files from src/ours spliced in")
-    mod = os.path.join(ROOT, "build", "mod-et" if et else "mod", MOD_ID)
+def pack(mod, built, et=False):
+    """Write the mod folder `mod` from the built screen files ({screen name: path}). Returns the pak.
+
+    The main mod gets everything: the screens, the definitions, the script and its text. The
+    Engine Tweaks add-on gets its two screens and nothing else, so the rest is in the game once,
+    from the main mod.
+    """
+    mod_id = ET_MOD_ID if et else MOD_ID
+    assert set(built) == set(ET_SCREENS if et else SCREENS), f"wrong screens for this build: {sorted(built)}"
     if os.path.exists(mod):
         shutil.rmtree(mod)
     os.makedirs(os.path.join(mod, "Data"))
     with open(os.path.join(mod, "mod.manifest"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(MANIFEST)
-    pak = os.path.join(mod, "Data", MOD_ID + ".pak")
+        f.write(ET_MANIFEST if et else MANIFEST)
+    pak = os.path.join(mod, "Data", mod_id + ".pak")
     with zipfile.ZipFile(pak, "w", zipfile.ZIP_STORED) as z:
         for name, path in built.items():
             z.write(path, f"Libs/UI/{name}.gfx")
-        for src, dest in EXTRA_FILES.items():
+        for src, dest in ({} if et else EXTRA_FILES).items():
             path = os.path.join(ROOT, "src", *src.split("/"))
             if src.endswith(".lua"):
                 # the script writes its version to the log when it loads: put the number in
                 with open(path, encoding="utf-8", newline="") as f:
                     text = f.read()
                 assert text.count(VERSION_MARK) == 1, f"{src}: expected exactly one {VERSION_MARK}"
-                z.writestr(dest, text.replace(VERSION_MARK, version))
+                z.writestr(dest, text.replace(VERSION_MARK, VERSION))
             else:
                 z.write(path, dest)
+    if not et:
+        # the mod's own text (hover text for the auto equip controls). The game falls back to the
+        # English pak for players on another language. File name must be <anything>_<modid>.xml.
+        os.makedirs(os.path.join(mod, "Localization"))
+        with zipfile.ZipFile(os.path.join(mod, "Localization", "English_xml.pak"), "w", zipfile.ZIP_STORED) as z:
+            z.write(os.path.join(ROOT, "src", "localization", f"text__{MOD_ID}.xml"), f"text__{MOD_ID}.xml")
+    return pak
+
+
+def main():
+    et = ET_FLAG in sys.argv
+    mod_id = ET_MOD_ID if et else MOD_ID
+    assert all(ET_MOD_ID > other for other in ET_BEATS), f"{ET_MOD_ID} has to sort after {ET_BEATS}"
+    work = os.path.join(ROOT, "build", "work-et" if et else "work")
+    os.makedirs(work, exist_ok=True)
+    used = set()
+    built = {name: build_screen(name, src, work, used, et)
+             for name, src in SCREENS.items() if not et or name in ET_SCREENS}
+    if not et:
+        # the add-on builds two of the three screens, so only the main build can say this
+        unused = ours_files() - used
+        assert not unused, f"files under src/ours that no marker line asks for: {sorted(unused)}"
+    print(f"our own code: {len(used)} files from src/ours spliced in")
+    mod = os.path.join(ROOT, "build", "mod-et" if et else "mod", mod_id)
+    pak = pack(mod, built, et)
     print("packed:", pak, os.path.getsize(pak), "bytes")
-    # the mod's own text (hover text for the auto equip controls). The game falls back to the
-    # English pak for players on another language. File name must be <anything>_<modid>.xml.
-    os.makedirs(os.path.join(mod, "Localization"))
-    with zipfile.ZipFile(os.path.join(mod, "Localization", "English_xml.pak"), "w", zipfile.ZIP_STORED) as z:
-        z.write(os.path.join(ROOT, "src", "localization", f"text__{MOD_ID}.xml"), f"text__{MOD_ID}.xml")
     if "--dist" in sys.argv:
         dist = os.path.join(ROOT, "dist")
         os.makedirs(dist, exist_ok=True)
         zpath = os.path.join(dist, f"InventoryColumns-{VERSION}{'-for-EngineTweaks' if et else ''}.zip")
         with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(os.path.join(ROOT, "dist-src", "README.txt"), "README.txt")
+            z.write(os.path.join(ROOT, "dist-src", "README-EngineTweaks.txt" if et else "README.txt"), "README.txt")
             for d, _dirs, names in os.walk(mod):
                 for n in names:
                     full = os.path.join(d, n)
-                    z.write(full, os.path.join(MOD_ID, os.path.relpath(full, mod)))
+                    z.write(full, os.path.join(mod_id, os.path.relpath(full, mod)))
         print("zip for sharing:", zpath, os.path.getsize(zpath), "bytes")
     if "--install" in sys.argv:
-        dest = os.path.join(os.path.expanduser("~"), "Documents", "kingdomcome_mods", MOD_ID)
+        dest = os.path.join(os.path.expanduser("~"), "Documents", "kingdomcome_mods", mod_id)
         if os.path.exists(dest):
             shutil.rmtree(dest)
         shutil.copytree(mod, dest)

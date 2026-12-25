@@ -691,18 +691,35 @@ Deliverance II\Content`, and whether `exec` finds the file there is not tried.
 **Left as it is.** On the chest screen the hover text of the column stays the old one after a
 click steps it, until the mouse leaves and comes back (it was so before this build).
 
-## A build that sits on top of Engine Tweaks (2026-12-24)
+## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
 Engine Tweaks (Nexus mod 3975, by tkhquang, 0.1.0) makes the big lists faster. It does it by
 replacing the same two screen files this mod replaces, `Libs/UI/ApseInventoryList.gfx` and
 `Libs/UI/ItemTransfer.gfx`, so a player gets one mod's screens or the other's. A player asked
-for both. `python -I build.py --engine-tweaks` makes this mod on top of Engine Tweaks' two
-files in place of the game's: its speed changes stay, our columns and auto equip go in.
+for both. `python -I build.py --engine-tweaks` makes those two screens on top of Engine
+Tweaks' files in place of the game's (its speed changes stay, our columns and auto equip go
+in) and packs them as a second small mod, `inventory_columns_et`, installed beside both.
+
+**Why an add-on and not a second full mod.** With both mods on, the game uses the screen file
+of the mod it opened last. Its log says how it orders them: the Steam Workshop mods first,
+then the `Mods` folder "in alphabetical order" (a `Mods/mod_order.txt` overrides that; the log
+says `not found` when there is none). Engine Tweaks can only be in the `Mods` folder, so:
+
+- our mod from the Workshop is opened before it and loses. Seen with the released 0.13.0: the
+  plain lists, no columns, no buttons, and nothing in the log says so (the script still
+  loads; there is only no `open inventory` line, because that comes from our screen);
+- a second full build installed in our mod's place would lose the same way;
+- a mod named to sort after `engine_tweaks` and `inventory_columns` is opened last and wins,
+  wherever the main mod came from. That is the add-on (`ET_MOD_ID`, `ET_BEATS` in `build.py`).
+
+The add-on holds only the two screens. The script, the screen definitions, the character
+screen and the text come from the main mod, so nothing is in the game twice. It carries the
+main mod's version and must match it: its screens call that version's script.
 
 **Not released, and not to be released yet.** Engine Tweaks' page asks that nobody modify its
 files without permission (the source is MIT: `tkhquang/KCD2Tools` on GitHub, folder
-`EngineTweaks`). The author has not been asked. Nothing of this build is published before the
-author says yes.
+`EngineTweaks`). The author was asked by private message on Nexus on 2026-12-24 and has not
+answered. Nothing of this build is published before the author says yes.
 
 **What Engine Tweaks changes in the scripts** (its two files exported with FFDec and compared
 with the game's, gfx from commit `2dde71f`):
@@ -732,24 +749,34 @@ Tweaks, so the build uses the same `src/` files as the main one for those.
   the main build and this one apart.
 - The build puts the `et/` scripts over the main ones for the two screens, imports them into
   Engine Tweaks' files, and checks as always that every script it did not touch still
-  decompiles the same, here against Engine Tweaks' export. Output: `build\mod-et\`, and with
-  `--dist` the zip `InventoryColumns-<version>-for-EngineTweaks.zip`. The log line says
-  `loaded <version>-et`.
+  decompiles the same, here against Engine Tweaks' export. It builds the two screens only,
+  so the check that every `src/ours/` file is asked for is the main build's. Output:
+  `build\mod-et\inventory_columns_et\` (a manifest and a pak with the two `.gfx`), and with
+  `--dist` the zip `InventoryColumns-<version>-for-EngineTweaks.zip`, whose readme is
+  `dist-src/README-EngineTweaks.txt`. The add-on has no script, so it writes no log line of
+  its own: `kcd.log` shows it by `inventory_columns_et.pak' is opened`.
 
 **Checked.** The build runs clean: 4 scripts replaced in each of the two screens, all others
 unchanged (so Engine Tweaks' `Dictionary.as` and `TreeData.as` are in it as they were), and the
 three combined scripts decompile with both mods' functions in them. Our lines in the three
 `et/` patches are the same lines as in the main patches.
 
-**Not checked: it has never run in the game.** Engine Tweaks needs its own program part (a
-DLL loaded by KCSE) installed by hand, which was not done. Open until someone runs it:
+**Run in the game (2026-12-24, Steam 1.5.6).** Our 0.13.0 from the Workshop, Engine Tweaks
+0.1.0 and the add-on in `Mods`. Pak order in the log: ours, `engine_tweaks`,
+`inventory_columns_et`. The inventory showed all seven columns with their numbers, the auto
+equip buttons and "Set all 3"; a chest showed the charisma column with its numbers; the log
+had `open inventory` and `open chest` and no script error. So Engine Tweaks' short paths for
+filling the list (`FillFromArray`, `ChangeChild`) do reach our numbers.
 
-- whether the game takes this mod's screen files or Engine Tweaks' when both are on (load
-  order). This build has to win;
-- Engine Tweaks fills and redraws the list by its own short paths (`FillFromArray`,
-  `ChangeChild`). Both still go through the item's `m_SetDataFunc`, where our numbers are set,
-  so the columns should fill. Not seen;
-- auto equip changes many items in a row; with Engine Tweaks a changed row is redrawn alone.
+**Not checked.**
+
+- The run was without Engine Tweaks' program part (a DLL loaded by KCSE): only its screens
+  were on. In an earlier run KCSE itself loaded but never looked for plugins (its log stopped
+  after the first line), reason unknown. The screens do not call that program, but the pair
+  has not been seen running together.
+- Auto equip was not run. It changes many items in a row, and with Engine Tweaks a changed
+  row is redrawn alone.
+- Sorting by one of our columns, and the trader screen.
 
 **Upkeep.** A new Engine Tweaks version: put its two files and their export in `vanilla/et/`,
 run `apply_patches.py`; a patch that no longer fits is redone as in `docs/GAME-UPDATE.md`
