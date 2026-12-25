@@ -774,17 +774,27 @@ day, with the add-on as `build.py` makes it: sorting by charisma and by stab reo
 list, and best charisma (F7) changed 15 pieces, none refused, charisma 10.33 to 30 by the
 game's own total, the list redrawn right after.
 
+**With Engine Tweaks' program running (2026-12-25).** The runs above had only its screens
+on: its program part (a DLL loaded by KCSE) was not running. In an earlier run KCSE itself
+loaded but never looked for plugins (its log stopped after the first line). The reason:
+KCSE needs a second download that its page does not mention, "Address Library For KCSE"
+(Nexus mod 3381), which puts `kcd_addresslib_steam_release_1_5-15693.bin` in
+`<game>\KCSE\addresslib\`. Without it KCSE shows an error box ("Address library not
+found") that sits behind the full-screen game, waits there, and loads no plugin; the game
+itself runs on. A player who reports that Engine Tweaks "does nothing" may have the same
+gap.
+
+With the library in place KCSE's log reads "Registered plugin: KCD2_EngineTweaks", and
+Engine Tweaks' own log shows all six fixes available and its hooks armed. In that run the
+add-on did what it did before: all seven columns and the buttons in the inventory, the
+charisma column with numbers in the chest, best charisma (F7) "15 changed, refused 0",
+charisma 10 to 30. No script errors in `kcd.log`. Engine Tweaks' closing summary counted
+its inventory fix at work during the auto equip ("clears 5 with 12 refresh(es) deferred")
+with 0 failed rebuilds, 0 fallbacks and 0 verify mismatches. So its deferred inventory
+refresh does not upset the planner, which reads the game's totals after each change.
+
 **Not checked.**
 
-- The runs were without Engine Tweaks' program part (a DLL loaded by KCSE): only its screens
-  were on. In an earlier run KCSE itself loaded but never looked for plugins (its log stopped
-  after the first line). The reason: KCSE needs a second download that its page does not
-  mention, "Address Library For KCSE" (Nexus mod 3381), which puts
-  `kcd_addresslib_steam_release_1_5-15693.bin` in `<game>\KCSE\addresslib\`. Without it
-  KCSE shows an error box ("Address library not found") that sits behind the full-screen
-  game, waits there, and loads no plugin; the game itself runs on. A player who reports
-  that Engine Tweaks "does nothing" may have the same gap. The screens do not call that
-  program, but the pair has not been seen running together. The page and the readme say so.
 - The trader screen (no trader near the saves used). It is the same screen file as the
   inventory.
 
