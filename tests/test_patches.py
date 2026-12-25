@@ -120,5 +120,66 @@ class Refusals(unittest.TestCase):
                 ap.safe_rel(bad, "target")
 
 
+class OtherModsFiles(unittest.TestCase):
+    """Patches made against another mod's files (the Engine Tweaks build) are optional."""
+
+    def setUp(self):
+        import contextlib, io, tempfile
+        self.quiet = lambda: contextlib.redirect_stdout(io.StringIO())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = tmp.name
+        for name in ("vanilla", "patches", "src"):
+            os.makedirs(os.path.join(self.root, name))
+
+    def path(self, *parts):
+        return os.path.join(self.root, *parts)
+
+    def write(self, data, *parts):
+        os.makedirs(os.path.dirname(self.path(*parts)), exist_ok=True)
+        with open(self.path(*parts), "wb") as f:
+            f.write(data)
+
+    def put_patches(self):
+        self.write(VANILLA, "vanilla", "as", "Screen", "file.as")
+        self.write(mp.make_patch("some/file.as", "as/Screen/file.as", VANILLA, EDITED),
+                   "patches", "some", "file.as.patch")
+        self.write(mp.make_patch("et/some/file.as", ap.OPTIONAL_BASE + "as/Screen/file.as", VANILLA, EDITED),
+                   "patches", "et", "some", "file.as.patch")
+
+    def apply(self):
+        with self.quiet():
+            return ap.main([self.path("vanilla"), self.path("patches"), self.path("src")])
+
+    def test_the_two_tools_agree_on_the_folder(self):
+        self.assertEqual(ap.OPTIONAL_BASE, mp.OPTIONAL_BASE)
+
+    def test_without_the_other_mods_files_its_patches_are_skipped(self):
+        self.put_patches()
+        self.assertEqual(self.apply(), 0)
+        self.assertTrue(os.path.isfile(self.path("src", "some", "file.as")))
+        self.assertFalse(os.path.exists(self.path("src", "et")))
+
+    def test_with_the_other_mods_files_its_patches_are_applied(self):
+        self.put_patches()
+        self.write(VANILLA, "vanilla", "et", "as", "Screen", "file.as")
+        self.assertEqual(self.apply(), 0)
+        with open(self.path("src", "et", "some", "file.as"), "rb") as f:
+            self.assertEqual(f.read(), EDITED)
+
+    def test_with_the_folder_there_a_missing_file_is_still_an_error(self):
+        self.put_patches()
+        os.makedirs(self.path("vanilla", "et"))
+        self.assertEqual(self.apply(), 1)
+        self.assertFalse(os.path.exists(self.path("src", "some")))
+
+    def test_making_patches_leaves_the_other_build_out_when_its_files_are_absent(self):
+        main = {t: v for t, v in mp.MAPPING.items() if not v.startswith(mp.OPTIONAL_BASE)}
+        self.assertLess(len(main), len(mp.MAPPING))
+        self.assertEqual(mp.wanted(self.path("vanilla"), self.path("src")), main)
+        os.makedirs(self.path("vanilla", "et"))
+        self.assertEqual(mp.wanted(self.path("vanilla"), self.path("src")), mp.MAPPING)
+
+
 if __name__ == "__main__":
     unittest.main()

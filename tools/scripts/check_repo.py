@@ -396,19 +396,20 @@ def check_patches(root, tracked):
                 where = f"{rel}:{h['at'] + 1 + h['b'] + k}"
                 name = sp.marker_path(line)
                 if name is not None:
-                    asked.setdefault(name, []).append(where)
+                    # once per build: the other mod's build asks for the same files again
+                    asked.setdefault((target.startswith(mp.OPTIONAL_BASE), name), []).append(where)
                 elif "XS_OURS" in line:
                     problems.append(f"{where}: looks like a marker line for src/ours/ but is not one "
                                     "(/*XS_OURS:<folder>/<file>.as*/ alone on its line)")
     ours = {p[len(OURS):] for p in tracked.regular if p.startswith(OURS)}
-    for name, places in sorted(asked.items()):
+    for (_other, name), places in sorted(asked.items()):
         if name not in ours:
             problems.append(f"{places[0]}: the marker names {OURS}{show(name)}, which is not a tracked file "
                             "(new file not added to git yet?)")
         if len(places) > 1:
             problems.append(f"{OURS}{show(name)} is asked for {len(places)} times ({', '.join(places)}); "
                             "the build puts a file in once")
-    for name in sorted(ours - set(asked)):
+    for name in sorted(ours - {name for other, name in asked if not other}):
         problems.append(f"{OURS}{show(name)}: no patch adds a marker line for it, so it is never built in")
     for target in sorted(set(mp.MAPPING) - seen - set(mp.NOT_YET)):
         problems.append(f"patches/{target}.patch is missing or unreadable (MAPPING in make_patches.py lists it)")
