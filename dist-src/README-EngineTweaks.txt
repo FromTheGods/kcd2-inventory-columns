@@ -32,7 +32,8 @@ REMOVE
 
 TESTED
   With Engine Tweaks 0.1.0 on Steam: the columns, sorting by them, the chest screen and
-  auto equip, with Engine Tweaks' list screens and its KCSE plugin running.
+  auto equip, with Engine Tweaks' list screens and its KCSE plugin running. The settings
+  panel (F11) with Engine Tweaks' list screens.
   Not tested: the trader screen. If something is off, please report it on the Inventory
   Columns page.
 

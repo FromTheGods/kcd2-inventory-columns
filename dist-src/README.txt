@@ -1,6 +1,12 @@
-INVENTORY COLUMNS  (version 0.13.0)
+INVENTORY COLUMNS  (version 0.14.0)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.14.0
+  - No more typing to choose your columns. Click the new three-bar button at the top
+    of the list (or press F11) and tick what you want to see.
+  - The game now remembers your choice. It stays the same every time you start the
+    game. See "SETTINGS" below.
 
 NEW IN 0.13.0
   - You can choose which of the seven columns show. With fewer columns the item
@@ -80,36 +86,42 @@ WHAT IT DOES
      Your goal picks reset when you close the game (1 protection, 2 charisma, 3 stealth).
   4. Chests and looting: one new column. Click its icon to step to the next number.
 
-  The keys only work while the inventory is open.
+  The keys only work while the inventory is open. F11 opens the settings panel.
 
 SETTINGS  (optional)
   Out of the box all seven columns and all the buttons show.
 
-  To try a setting, in the game press the ~ key (left of the 1 key) to open the
-  console, type one of these lines and press Enter. Press ~ again to close it.
-  The list changes at once.
+  To change that, open the inventory and click the small button with three bars, at
+  the top of the list, just left of the new columns. Or press F11. A panel opens:
 
-      xs_columns charisma noise    show only the columns you name. The names are:
-                                   charisma conspicuousness visibility noise stab slash blunt
-      xs_columns none              show none of the new columns
-      xs_columns all               show all seven again
-      xs_buttons off               hide the mod's buttons. F6 to F10 still work.
-      xs_buttons on                show the buttons again
+      [x] Charisma              each tick is one column. Click a line to take the
+      [x] Conspicuousness       tick off, and that column goes away. Click again to
+      [x] Visibility            bring it back. With fewer columns the item names get
+      [x] Noise                 more room.
+      [x] Stab defence
+      [x] Slash defence
+      [x] Blunt defence
+      [x] Auto equip buttons    the mod's buttons. Without the tick they are hidden.
+                                F6 to F10 still work.
 
-  Keys only, with the list as the game made it:  xs_columns none  then  xs_buttons off
+  The list changes at once, and the game remembers your choice: it is the same the
+  next time you start the game, in every save. Click the button again, or press F11,
+  to close the panel.
 
-  A setting typed this way lasts until you close the game. To keep it:
-  1. Open Notepad.
-  2. Type the lines you want, one on each line. For example:
-         xs_columns charisma noise stab
-         xs_buttons off
-  3. Click File, Save as. Set "Save as type" to "All files" (or Notepad adds .txt to
-     the name). Name it  inventory_columns.cfg  and save it in the game's folder, the
-     one that holds kcd.log (Steam: right-click the game, Manage, Browse local files).
-  The game reads the file every time it starts. Delete the file to get everything back.
+  With the buttons hidden, the three-bar button is hidden too. Press F11 to open the
+  panel again.
+
+  Keys only, with the list as the game made it: take off all eight ticks.
 
   On chest and loot screens the one new column steps through the columns you chose.
   A column you hide cannot be sorted by; a list sorted by it goes back to sorting by name.
+
+  The panel needs the mouse. The typed commands from version 0.13.0 (xs_columns,
+  xs_buttons, in the ~ console) still work, and are now remembered too. If you made
+  an inventory_columns.cfg file for 0.13.0, it is read one last time and you can
+  delete it. Your choice is kept in a small file, inventory_columns.xml, in
+  Saved Games\kingdomcome2 (where the game keeps its saves). Delete that file to get
+  everything back as it was.
 
 INSTALL
   Unzip. You get a folder named  inventory_columns  . Put that folder here:

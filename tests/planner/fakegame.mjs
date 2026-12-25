@@ -123,7 +123,7 @@ export class Clock {
 }
 
 /** Just enough of a movie clip for the mod to build its buttons and labels on. Draws nothing. */
-class Clip {
+export class Clip {
   constructor(name, parent) {
     this._name = name;
     this._parent = parent;
@@ -148,7 +148,7 @@ class Clip {
   clear() {} beginFill() {} endFill() {} moveTo() {} lineTo() {} lineStyle() {} setMask() {} gotoAndStop() {}
 }
 
-class Field {
+export class Field {
   constructor() {
     this.text = ''; this.textWidth = 0; this._x = 0; this._width = 100; this.embedFonts = false;
   }
@@ -158,7 +158,8 @@ class Field {
   setNewTextFormat() {} setTextFormat() {}
 }
 
-function content() {
+/** The list screen's own clips, as far as the mod builds on them. */
+export function content() {
   const root = new Clip('content', null);
   const sort = root.createEmptyMovieClip('sortContainer');
   for (let i = 1; i <= 6; i++) sort.createEmptyMovieClip('sort' + i);

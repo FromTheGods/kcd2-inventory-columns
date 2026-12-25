@@ -127,7 +127,11 @@ class Packing(unittest.TestCase):
         self.assertEqual({n for n in inside if n.endswith(".gfx")},
                          {f"Libs/UI/{name}.gfx" for name in build.SCREENS})
         self.assertEqual(set(inside) - {f"Libs/UI/{name}.gfx" for name in build.SCREENS},
-                         set(build.EXTRA_FILES.values()))
+                         set(build.EXTRA_FILES.values()) | {build.SETTINGS_SHAPE_PATH})
+        # the shape of the script's kept settings, as the game was seen to take it
+        self.assertEqual(inside["Scripts/mods/inventory_columns_settings.xml"],
+                         b'<Definition root="Settings">\n\t<Property name="columns" type="int"/>\n'
+                         b'\t<Property name="buttons" type="int"/>\n</Definition>\n')
         lua = inside["Scripts/mods/inventory_columns.lua"].decode("utf-8")
         self.assertNotIn(build.VERSION_MARK, lua)
         self.assertIn(f'"{build.VERSION}"', lua)

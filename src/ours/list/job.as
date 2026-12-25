@@ -507,6 +507,15 @@ function fc_xsSetOptions(columns, buttons)
 {
    XsApplyOptions(Number(columns),Number(buttons));
 }
+function fc_xsPanel()
+{
+   // F11: the Columns panel, open or shut. Only the inventory has one; a trader's two lists
+   // get this call too and do nothing.
+   if(g_ActiveState && g_Mode == InvEnum.MODE_PLAYER)
+   {
+      XsPanelToggle();
+   }
+}
 function fc_xsEquip(goal)
 {
    if(Number(goal) == 9)
@@ -563,6 +572,7 @@ function XsNoteIdle()
 {
    // The list stopped being active (closed, or the cursor went to another panel). Named as it
    // was when it became active, so the log's "open" and "closed" lines pair up.
+   XsPanelShow(false);
    if(g_XsScreen != undefined)
    {
       flash.external.ExternalInterface.call("onXsEvent","idle:" + g_XsScreen,0);

@@ -1,5 +1,6 @@
 // What the mod draws around the inventory list: header icons and sort marks, the auto equip
-// buttons, the outfit pickers and status line in the bottom bar, and the column lines.
+// buttons, the outfit pickers and status line in the bottom bar, the column lines, and the
+// Columns panel where the player chooses what shows.
 // Spliced into the inventory list's main script by build.py (see tools/scripts/splice.py).
 function XsSetHeaderState(sortId, selected)
 {
@@ -323,6 +324,7 @@ function XsInitActions()
       };
       _loc3_ = _loc3_ + 1;
    }
+   XsInitColumnsButton();
 }
 function XsShowActions()
 {
@@ -339,6 +341,11 @@ function XsShowActions()
    g_Content.bottomContainer.xsPick2._visible = _loc3_;
    g_Content.bottomContainer.xsAll._visible = _loc3_;
    g_Content.bottomContainer.xsStatus._visible = _loc2_;
+   g_Content.sortContainer.xsCols._visible = _loc3_;
+   if(!_loc2_)
+   {
+      XsPanelShow(false);
+   }
 }
 // Puts the header buttons where the columns are: the game's six at the mod's places or, with no
 // column chosen, back where the game had them; the mod's seven shown or hidden to match.
@@ -384,6 +391,7 @@ function XsApplyOptions(mask, buttons)
    {
       g_XsButtons = _loc2_;
       XsShowActions();
+      XsPanelDraw();
    }
    if(ItemView.XS_MASK == mask)
    {
@@ -392,6 +400,7 @@ function XsApplyOptions(mask, buttons)
    ItemView.XS_MASK = mask;
    ItemView.XsLayout(mask);
    XsPlaceHeaders();
+   XsPanelDraw();
    g_XsLinesWide = undefined;
    if(g_Data == undefined)
    {
@@ -573,4 +582,202 @@ function XsInitHeaders()
       _loc3_ = _loc3_ + 1;
    }
    XsPlaceHeaders();
+}
+// ---- the Columns panel ------------------------------------------------------------------------
+// Tick boxes for the seven columns and for the mod's buttons, so the player chooses what shows
+// without typing. The small button left of the columns opens it; so does F11 (fc_xsPanel in
+// job.as), which is the way back in once the buttons are hidden. A tick shows at once and is
+// sent to the script ("set:<columns>:<buttons>"), which keeps it for the next time the game
+// starts and tells the other screens.
+function XsInitColumnsButton()
+{
+   var mc = g_Content.sortContainer.createEmptyMovieClip("xsCols",610);
+   mc._x = 692;
+   mc._y = 40;
+   XsHitBox(mc,-28,-36,28,36,true);
+   // three small columns, the middle one filled
+   var k = 0;
+   var x;
+   while(k < 3)
+   {
+      x = -18 + k * 14;
+      mc.lineStyle(2,15259808,90);
+      mc.beginFill(15259808,k == 1 ? 90 : 0);
+      mc.moveTo(x,-18);
+      mc.lineTo(x + 8,-18);
+      mc.lineTo(x + 8,18);
+      mc.lineTo(x,18);
+      mc.lineTo(x,-18);
+      mc.endFill();
+      k = k + 1;
+   }
+   mc.onPress = function()
+   {
+      if(_root.g_ActiveState)
+      {
+         _root.XsPanelToggle();
+      }
+   };
+   XsTip(mc,"ui_xs_tip_columns");
+}
+function XsPanelMake()
+{
+   if(g_XsPanel != undefined)
+   {
+      return g_XsPanel;
+   }
+   if(g_XsRowFormat == undefined)
+   {
+      // no row has been drawn yet, so the list's font is not known: no labels to make
+      return undefined;
+   }
+   var names = ["Charisma","Conspicuousness","Visibility","Noise","Stab defence","Slash defence","Blunt defence","Auto equip buttons"];
+   var wide = 500;
+   var high = 584;
+   var panel = g_Content.createEmptyMovieClip("xsPanel",9000);
+   panel._x = g_Content.sortContainer._x + 664;
+   panel._y = g_Content.sortContainer._y + 84;
+   // The background is a clip of its own with a press of its own, so a click on the panel does
+   // not reach the list under it. (On the panel itself it would take the rows' clicks too.)
+   var bg = panel.createEmptyMovieClip("bg",1);
+   bg.lineStyle(2,13152368,90);
+   bg.beginFill(1184274,97);
+   bg.moveTo(0,0);
+   bg.lineTo(wide,0);
+   bg.lineTo(wide,high);
+   bg.lineTo(0,high);
+   bg.lineTo(0,0);
+   bg.endFill();
+   bg.lineStyle(2,13152368,50);
+   bg.moveTo(16,453);
+   bg.lineTo(wide - 16,453);
+   bg.onPress = function()
+   {
+   };
+   bg.useHandCursor = false;
+   var i = 0;
+   var row;
+   var pic;
+   while(i < 8)
+   {
+      row = panel.createEmptyMovieClip("row" + i,10 + i);
+      row._x = 10;
+      row._y = 12 + i * 62 + (i == 7 ? 14 : 0);
+      row.index = i;
+      XsHitBox(row,0,0,wide - 20,58,false);
+      row.createEmptyMovieClip("tick",1);
+      if(i < 7)
+      {
+         pic = row.createEmptyMovieClip("pic",2);
+         pic._x = 96;
+         pic._y = 29;
+         XsMakeIcon(pic,i,i < 4 ? 56 : 50,i < 4 ? -28 : -25);
+      }
+      XsSetLabel(XsLabel(row,"label",20,i < 7 ? 136 : 66,6,340,50,"left",0.8),names[i]);
+      row.onPress = function()
+      {
+         _root.XsPanelPress(this.index);
+      };
+      i = i + 1;
+   }
+   XsSetLabel(XsLabel(panel,"hint",50,24,532,wide - 48,44,"left",0.7),"F11 opens and closes this");
+   panel._visible = false;
+   g_XsPanel = panel;
+   return panel;
+}
+// Draws the ticks as the choice stands. Called when the panel opens and whenever the choice
+// changes, from the panel or from the script (a console command).
+function XsPanelDraw()
+{
+   var panel = g_XsPanel;
+   if(panel == undefined || !panel._visible)
+   {
+      return undefined;
+   }
+   var i = 0;
+   var row;
+   var t;
+   while(i < 8)
+   {
+      row = panel["row" + i];
+      row.xsOn = i < 7 ? ItemView.XsColumnOn(i) : g_XsButtons != false;
+      t = row.tick;
+      t.clear();
+      t.lineStyle(2,13152368,90);
+      t.beginFill(0,35);
+      t.moveTo(14,12);
+      t.lineTo(48,12);
+      t.lineTo(48,46);
+      t.lineTo(14,46);
+      t.lineTo(14,12);
+      t.endFill();
+      if(row.xsOn)
+      {
+         t.lineStyle(5,15259808,100);
+         t.moveTo(21,29);
+         t.lineTo(29,39);
+         t.lineTo(43,18);
+      }
+      i = i + 1;
+   }
+}
+function XsPanelShow(on)
+{
+   var panel;
+   if(!on)
+   {
+      if(g_XsPanel != undefined)
+      {
+         g_XsPanel._visible = false;
+      }
+      return undefined;
+   }
+   if(g_Mode != InvEnum.MODE_PLAYER)
+   {
+      return undefined;
+   }
+   panel = XsPanelMake();
+   if(panel == undefined)
+   {
+      return undefined;
+   }
+   panel._visible = true;
+   XsPanelDraw();
+}
+function XsPanelToggle()
+{
+   XsPanelShow(!(g_XsPanel != undefined && g_XsPanel._visible));
+   Audio.Play(Audio.APSE_SORT);
+}
+// One click in the panel: rows 0 to 6 are the columns, row 7 the mod's buttons.
+function XsPanelPress(index)
+{
+   if(!g_ActiveState || g_Mode != InvEnum.MODE_PLAYER)
+   {
+      return undefined;
+   }
+   if(g_XsJob != undefined || g_XsAll != undefined)
+   {
+      // the rows are drawn again for a new choice, and auto equip is working through them.
+      // (The status line has room for about 36 letters before the money: seen in game.)
+      XsSay("Busy. Try again after auto equip.");
+      return undefined;
+   }
+   var mask = ItemView.XS_MASK;
+   var buttons = g_XsButtons != false ? 1 : 0;
+   if(index < 7)
+   {
+      mask = mask ^ (1 << index);
+   }
+   else
+   {
+      buttons = 1 - buttons;
+   }
+   XsApplyOptions(mask,buttons);
+   flash.external.ExternalInterface.call("onXsEvent","set:" + mask + ":" + buttons,0);
+   if(index == 7 && buttons == 0)
+   {
+      XsSay("Buttons hidden. F11 opens this.");
+   }
+   Audio.Play(Audio.APSE_SORT);
 }

@@ -222,6 +222,7 @@ function listWorld(sort) {
   HOME.forEach((x, i) => { sortContainer['sort' + (i + 1)] = clip(x); });
   for (let i = 0; i < 7; i += 1) sortContainer['sort' + (8 + i)] = clip(0);
   for (let i = 0; i < 4; i += 1) sortContainer['xsAct' + i] = clip(0);
+  sortContainer.xsCols = clip(0);   // the Columns panel's button: tests/planner/panel.test.mjs
   const bottomContainer = { xsPick0: clip(0), xsPick1: clip(0), xsPick2: clip(0), xsAll: clip(0), xsStatus: clip(0) };
   const data = fakeData(sort);
   const g = world('list', { g_Data: data, g_Content: { sortContainer, bottomContainer } });
