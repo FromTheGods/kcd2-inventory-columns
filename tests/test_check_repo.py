@@ -347,6 +347,15 @@ class Patches(TempRepo):
         self.edit_first(b"vanilla-bytes: ", b"vanilla-bytes: \xc2\xb2")
         self.assertTrue(self.problems(cr.check_patches))
 
+    def test_a_missing_patch_is_reported_unless_it_is_still_to_come(self):
+        self.assertTrue(set(mp.NOT_YET) <= set(mp.MAPPING))
+        for target in mp.MAPPING:
+            del self.modes[f"patches/{target}.patch"]
+        problems = self.problems(cr.check_patches)
+        for target in mp.MAPPING:
+            said = any(f"patches/{target}.patch is missing" in p for p in problems)
+            self.assertEqual(said, target not in mp.NOT_YET, target)
+
     def test_patch_for_an_unknown_file_is_reported(self):
         self.put("patches/other/New.as.patch", mp.make_patch("other/New.as", "as/Other/New.as", b"a\n", b"b\n"))
         self.assertReported("not in MAPPING")

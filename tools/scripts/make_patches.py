@@ -47,6 +47,10 @@ MAPPING = {
     "uielements/ApseInventoryList.xml": "uielements/ApseInventoryList.xml",
     "uielements/ItemTransfer.xml": "uielements/ItemTransfer.xml",
 }
+# Files of MAPPING whose patch a coming pull request brings. The checks let such a patch be
+# missing, so the rule can reach main before the patch does (see "How a change gets in" in
+# docs/NOTES.md). The pull request that brings the patch takes the name out again.
+NOT_YET = ("uielements/ItemTransfer.xml",)
 # Other vanilla copies of the same class. Only reported (same bytes or not, and which copy the
 # src file is closer to); the patch is always made against the copy named in MAPPING.
 # InventoryData.as is NOT the same in the two screens: the ItemTransfer export has 8 more
