@@ -327,11 +327,34 @@ class Patches(TempRepo):
         self.forget("src/ours/list/planner.as")
         self.assertOneProblem(cr.check_patches, "not a tracked file")
 
+    def main_and_other(self):
+        """The main build's targets, and those of the other mod's build."""
+        main = sorted(t for t in mp.MAPPING if not t.startswith(mp.OPTIONAL_BASE))
+        other = sorted(t for t in mp.MAPPING if t.startswith(mp.OPTIONAL_BASE))
+        self.assertGreaterEqual(len(other), 2)
+        return main, other
+
     def test_a_file_of_ours_asked_for_twice_is_reported(self):
-        self.add_marker(self.first)
-        self.add_marker(sorted(mp.MAPPING)[1])
+        main, _other = self.main_and_other()
+        self.add_marker(main[0])
+        self.add_marker(main[1])
         self.put("src/ours/list/planner.as", OURS_FRAME)
         self.assertOneProblem(cr.check_patches, "asked for 2 times")
+
+    def test_the_other_build_may_ask_for_the_same_file_once_more(self):
+        main, other = self.main_and_other()
+        self.add_marker(main[0])
+        self.add_marker(other[0])
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.assertEqual(self.problems(cr.check_patches), [])
+        self.add_marker(other[1])
+        self.assertOneProblem(cr.check_patches, "asked for 2 times")
+
+    def test_a_file_only_the_other_build_asks_for_is_never_built_in(self):
+        _main, other = self.main_and_other()
+        self.add_marker(other[0])
+        self.put("src/ours/list/planner.as", OURS_FRAME)
+        self.assertOneProblem(cr.check_patches, "no patch adds a marker")
 
     def test_a_marker_that_points_outside_is_not_a_marker(self):
         for bad in (b"/*XS_OURS:../lua/x.as*/", b"/*XS_OURS:list/planner.txt*/", b"/*XS_OURS:/list/planner.as*/",

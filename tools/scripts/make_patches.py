@@ -46,11 +46,23 @@ MAPPING = {
     "uielements/ApseCharacter.xml": "uielements/ApseCharacter.xml",
     "uielements/ApseInventoryList.xml": "uielements/ApseInventoryList.xml",
     "uielements/ItemTransfer.xml": "uielements/ItemTransfer.xml",
+    # The Engine Tweaks build (`build.py --engine-tweaks`): the three scripts that mod changes
+    # too, with our lines put into its copies. Their base is that mod's own export, in vanilla/et/.
+    "et/shared/scripts/__Packages/InventoryData.as": "et/as/ApseInventoryList/scripts/__Packages/InventoryData.as",
+    "et/shared/scripts/__Packages/InventoryItem.as": "et/as/ApseInventoryList/scripts/__Packages/InventoryItem.as",
+    "et/transfer/scripts/frame_1/DoAction.as": "et/as/ItemTransfer/scripts/frame_1/DoAction.as",
 }
+# Base files that are another mod's, not the game's. A checkout need not have them: with no
+# vanilla/et/ folder these entries are left out of a run, and the main build does not use them.
+OPTIONAL_BASE = "et/"
 # Files of MAPPING whose patch a coming pull request brings. The checks let such a patch be
 # missing, so the rule can reach main before the patch does (see "How a change gets in" in
 # docs/NOTES.md). The pull request that brings the patch takes the name out again.
-NOT_YET = ()
+NOT_YET = (
+    "et/shared/scripts/__Packages/InventoryData.as",
+    "et/shared/scripts/__Packages/InventoryItem.as",
+    "et/transfer/scripts/frame_1/DoAction.as",
+)
 # Other vanilla copies of the same class. Only reported (same bytes or not, and which copy the
 # src file is closer to); the patch is always made against the copy named in MAPPING.
 # InventoryData.as is NOT the same in the two screens: the ItemTransfer export has 8 more
@@ -188,30 +200,45 @@ def ours_problems(src_dir):
         if not rel.endswith(".as") or not os.path.isfile(path):
             continue
         text = read(path).decode("utf-8", errors="replace")
+        # "exactly one" is per build: a script of the other mod's build stands in for one of the
+        # main build's, and asks for the same file of ours
+        other = rel.startswith(OPTIONAL_BASE)
         for line, name in sp.markers(text):
-            if name in asked:
-                problems.append(f"src/{rel}:{line}: src/ours/{name} is already asked for by src/{asked[name]}")
+            if (other, name) in asked:
+                problems.append(f"src/{rel}:{line}: src/ours/{name} is already asked for by src/{asked[(other, name)]}")
             elif name not in ours:
                 problems.append(f"src/{rel}:{line}: the marker names src/ours/{name}, which does not exist")
-            asked.setdefault(name, rel)
+            asked.setdefault((other, name), rel)
         here = set(sp.defined(text))
         for name, body in sorted(ours.items()):
             twice = sorted(here & set(sp.defined(body)))
             if twice:
                 problems.append(f"src/{rel} defines {', '.join(twice)}, and so does src/ours/{name}. The game "
                                 "script should hold only the marker line; was a built script copied back?")
-    for name in sorted(set(ours) - set(asked)):
+    for name in sorted(set(ours) - {name for other, name in asked if not other}):
         problems.append(f"src/ours/{name}: no marker line in a game script asks for it, so it is never built in")
     return problems
+
+
+def wanted(vanilla_dir, src_dir):
+    """MAPPING without the other mod's files when this checkout has none of them."""
+    name = OPTIONAL_BASE.rstrip("/")
+    if os.path.isdir(os.path.join(vanilla_dir, name)) or os.path.isdir(os.path.join(src_dir, name)):
+        return dict(MAPPING)
+    return {rel: vrel for rel, vrel in MAPPING.items() if not vrel.startswith(OPTIONAL_BASE)}
 
 
 def write_patches(vanilla_dir, src_dir, patches_dir):
     problems = ours_problems(src_dir)
     on_disk = src_files(src_dir)
+    mapping = wanted(vanilla_dir, src_dir)
+    if len(mapping) < len(MAPPING):
+        print(f"note  no {OPTIONAL_BASE} folder under vanilla or src: "
+              f"{len(MAPPING) - len(mapping)} patches of the other mod's build left as they are")
     for rel in on_disk:
         if rel not in MAPPING:
             problems.append(f"src/{rel} has no entry in MAPPING (which game file was it made from?)")
-    for rel, vrel in MAPPING.items():
+    for rel, vrel in mapping.items():
         if rel not in on_disk:
             problems.append(f"MAPPING names src/{rel}, which does not exist")
         if not os.path.isfile(os.path.join(vanilla_dir, *vrel.split("/"))):
@@ -220,7 +247,7 @@ def write_patches(vanilla_dir, src_dir, patches_dir):
         for p in problems:
             print("ERROR:", p)
         return 1
-    for rel, vrel in sorted(MAPPING.items()):
+    for rel, vrel in sorted(mapping.items()):
         vanilla_data = read(os.path.join(vanilla_dir, *vrel.split("/")))
         src_data = read(os.path.join(src_dir, *rel.split("/")))
         slines = ap.split_lines(src_data)[1]

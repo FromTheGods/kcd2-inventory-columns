@@ -36,7 +36,7 @@ One workflow, `.github/workflows/check.yml`, runs on every pull request and on e
   - *patches*: every patch is sound without the game file (hunks in order, inside the file, line
     counts add up), aims at a file the build knows, and the game lines taken out by all patches
     together stay under a small limit. The marker lines in the patches must name exactly the
-    files tracked under `src/ours/`, each once. (A new file there that you have not yet added to
+    files tracked under `src/ours/`, each once (the `et/` patches, a second build, are counted apart). (A new file there that you have not yet added to
     git fails this check until you do.)
   - *versions*: `VERSION` and `GAME_VERSION` in `build.py` agree with the readme and the patch tool.
   - *text*: our XML is well formed, our Python compiles.

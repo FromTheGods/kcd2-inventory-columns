@@ -253,6 +253,11 @@ def find_patches(patches_dir):
     return sorted(found)
 
 
+# Patches whose base is another mod's files (the Engine Tweaks build), kept under this folder of
+# the vanilla folder. Without that folder they are skipped: the main build does not need them.
+OPTIONAL_BASE = "et/"
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     flags = [a for a in argv if a.startswith("--")]
@@ -269,11 +274,17 @@ def main(argv):
     if not patches:
         print(f"ERROR: no .patch files under {patches_dir}")
         return 1
-    errors, results = [], []
+    errors, results, skipped = [], [], 0
     for rel, full in patches:
         try:
             with open(full, "rb") as f:
                 patch = parse_patch(f.read(), rel)
+            if patch["vanilla"].startswith(OPTIONAL_BASE) and not os.path.isdir(
+                    os.path.join(vanilla_dir, OPTIONAL_BASE.rstrip("/"))):
+                # made against another mod's files, which this checkout does not have
+                print(f"skipped  {rel}  (no {OPTIONAL_BASE} folder in {vanilla_dir})")
+                skipped += 1
+                continue
             if patch["target"] + ".patch" != rel:
                 raise PatchError(f"{rel}: header says target {patch['target']!r}, which does not fit the file's place")
             target = os.path.join(out_dir, safe_rel(patch["target"], "target"))
@@ -301,7 +312,7 @@ def main(argv):
     if errors:
         for e in errors:
             print("ERROR:", e)
-        print(f"\n{len(errors)} of {len(patches)} patches failed. Nothing was written.")
+        print(f"\n{len(errors)} of {len(patches) - skipped} patches failed. Nothing was written.")
         return 1
     for rel, target, result, state in results:
         if not state.startswith("already"):
