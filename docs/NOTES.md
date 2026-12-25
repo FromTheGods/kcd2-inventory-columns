@@ -778,8 +778,13 @@ game's own total, the list redrawn right after.
 
 - The runs were without Engine Tweaks' program part (a DLL loaded by KCSE): only its screens
   were on. In an earlier run KCSE itself loaded but never looked for plugins (its log stopped
-  after the first line), reason unknown. The screens do not call that program, but the pair
-  has not been seen running together. The page and the readme say so.
+  after the first line). The reason: KCSE needs a second download that its page does not
+  mention, "Address Library For KCSE" (Nexus mod 3381), which puts
+  `kcd_addresslib_steam_release_1_5-15693.bin` in `<game>\KCSE\addresslib\`. Without it
+  KCSE shows an error box ("Address library not found") that sits behind the full-screen
+  game, waits there, and loads no plugin; the game itself runs on. A player who reports
+  that Engine Tweaks "does nothing" may have the same gap. The screens do not call that
+  program, but the pair has not been seen running together. The page and the readme say so.
 - The trader screen (no trader near the saves used). It is the same screen file as the
   inventory.
 
