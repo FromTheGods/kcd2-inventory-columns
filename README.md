@@ -7,6 +7,8 @@ A mod for **Kingdom Come: Deliverance II** (PC, game version 1.5.6).
 - One-key auto equip: **F6** best protection, **F7** best charisma, **F8** best stealth,
   **F9** balanced, **F10** fills all three outfits.
 - One extra column on chest and loot screens.
+- A settings panel in the inventory (**F11**): tick which columns show, and hide the buttons to
+  use only the keys. The game remembers the choice.
 
 ![The inventory after pressing F8: best stealth, 13 pieces changed](publish/images/03-auto-equip-best-stealth.jpg)
 

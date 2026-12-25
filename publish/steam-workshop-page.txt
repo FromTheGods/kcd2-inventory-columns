@@ -10,7 +10,7 @@ Inventory Columns and Auto Equip
 
 ===== FOLDER TO UPLOAD =====
 dist\workshop\inventory_columns   (the folder that holds mod.manifest; same files as the
-0.13.0 zip on Nexus, without the readme)
+0.14.0 zip on Nexus, without the readme)
 
 
 ===== COVER IMAGE (must be under 1 MB) =====
@@ -47,7 +47,7 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
-[*][b]Your choice:[/b] show only the columns you want, or hide the buttons and use only the keys. See Settings below.
+[*][b]Your choice:[/b] tick which columns you want, or hide the buttons and use only the keys. Press [b]F11[/b] in the inventory. The game remembers it.
 [/list]
 The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
 
@@ -61,13 +61,12 @@ The game does not average your clothes. Measured in game, one piece at a time:
 So a fine shirt under a plain coat is worth nothing, and the goals take a plain outer piece off when it hides a better one.
 
 [h2]Settings (optional)[/h2]
-Out of the box all seven columns and all the buttons show. To change that, press [b]~[/b] in the game to open the console, type a line and press Enter:
+Out of the box all seven columns and all the buttons show. To change that, open the inventory and click the small three-bar button at the top of the list, just left of the new columns, or press [b]F11[/b]. A panel opens with eight tick boxes:
 [list]
-[*][b]xs_columns charisma noise[/b] shows only the columns you name (charisma, conspicuousness, visibility, noise, stab, slash, blunt)
-[*][b]xs_columns none[/b] shows none of them, [b]xs_columns all[/b] brings all seven back
-[*][b]xs_buttons off[/b] hides the mod's buttons; F6 to F10 still work. [b]xs_buttons on[/b] brings them back
+[*]One tick for each column: charisma, conspicuousness, visibility, noise, stab, slash, blunt. Take a tick off and that column goes away. With fewer columns the item names get more room.
+[*][b]Auto equip buttons:[/b] take the tick off to hide the mod's buttons. F6 to F10 still work, and F11 opens the panel again.
 [/list]
-With fewer columns the item names get more room. A typed setting lasts until you close the game. To keep it, put the same lines in a text file named [b]inventory_columns.cfg[/b] in the game's folder (the one that holds kcd.log; right-click the game, Manage, Browse local files). The game reads it at every start.
+The list changes at once, and the game remembers your choice: it is the same the next time you start, in every save. The panel needs the mouse. The typed commands from 0.13.0 (xs_columns, xs_buttons) still work and are remembered too; an inventory_columns.cfg file is no longer needed. Tested on the Steam copy; not yet on PC Game Pass.
 
 [h2]Installation[/h2]
 Click [b]Subscribe[/b] and start the game. Nothing else is needed.
@@ -109,6 +108,7 @@ Post it in the comments with your game version and a screenshot. For auto equip 
 
 
 ===== CHANGE NOTES =====
+0.14.0 - New: a settings panel in the inventory. Click the three-bar button at the top of the list, or press F11, and tick the columns and buttons you want. No typing. The game remembers your choice every time you start. The typed commands still work; an inventory_columns.cfg file is no longer needed.
 0.13.0 - New settings, both optional: choose which of the seven columns show (fewer columns leave more room for item names), and hide the mod's buttons to use only the keys. Type xs_columns or xs_buttons in the console, or keep them in a file named inventory_columns.cfg in the game's folder. See Settings in the description.
 0.12.0 - Nothing new to see in the game. This version helps find the cause of crashes: the mod's lines in kcd.log now carry the time, say which of its screens is open (inventory, trader, chest) and when a run starts, and a script error is written with ERROR in it. If your game crashes, please post kcd.log from before you start the game again.
 0.11.1 - Steadier auto equip: leg armour with built-in feet is weighed against your legs and shoes together, a run stops cleanly if you switch outfit, a slow click is no longer undone, and a piece that keeps coming off is left out. Best stealth sees smaller changes.

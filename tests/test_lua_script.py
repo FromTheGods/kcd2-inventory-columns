@@ -71,6 +71,30 @@ UIAction = {
         put("C", "call " .. element .. " " .. tostring(id) .. " " .. fn .. "(" .. table.concat(a, ",") .. ")")
     end,
 }
+-- The game's call that writes a table to a small file and the one that reads it back, as seen
+-- in game 1.5.6 (2026-12-25): writing answers true, a file that is not there reads as nil.
+-- STORE is the folder: file name -> what it holds.
+STORE = {}
+CryAction = {
+    LoadXML = function(shape, file)
+        maybe_break("LoadXML")
+        put("C", "load " .. shape .. " " .. file)
+        local kept = STORE[file]
+        if type(kept) ~= "table" then return kept end
+        local copy = {}
+        for k, v in pairs(kept) do copy[k] = v end
+        return copy
+    end,
+    SaveXML = function(shape, file, t)
+        maybe_break("SaveXML")
+        put("C", "save " .. shape .. " " .. file .. " columns=" .. tostring(t.columns) .. " buttons=" .. tostring(t.buttons))
+        if SAVE_SAYS_NO then return false end
+        local copy = {}
+        for k, v in pairs(t) do copy[k] = v end
+        STORE[file] = copy
+        return true
+    end,
+}
 LEVELS = { strength = 14.9, agility = 11.2 }
 DERIVED = { charisma = 12.345, con = -0.25, vib = 0.1, noi = 0.4567 }
 player = { soul = {
@@ -154,7 +178,7 @@ class Script(unittest.TestCase):
         self.assertEqual([c for c in calls if c.startswith("exec bind ")],
                          ["exec bind f6 xs_equip_protection", "exec bind f7 xs_equip_charisma",
                           "exec bind f8 xs_equip_stealth", "exec bind f9 xs_equip_balanced",
-                          "exec bind f10 xs_equip_all_outfits"])
+                          "exec bind f10 xs_equip_all_outfits", "exec bind f11 xs_columns_panel"])
         self.assertIn("command xs_equip_all_outfits = InventoryColumns.Equip(9)", calls)
         self.assertIn("command xs_dump = InventoryColumns.Equip(200)", calls)
 
@@ -281,11 +305,11 @@ class Script(unittest.TestCase):
         self.assertRegex(lines[1], r"^ERROR in Init: no listener for the chest screen's OnClosed: .*boom")
         self.assertEqual(lines[2:], ["loaded 9.9.9", "open inventory"])
         self.assertIn("listen ApseInventoryList -1 OnXsEvent -> OnXsEvent", calls)
-        self.assertEqual(len([c for c in calls if c.startswith("exec bind ")]), 5)
+        self.assertEqual(len([c for c in calls if c.startswith("exec bind ")]), 6)
 
     def test_keys_that_could_not_be_set_up_are_named(self):
         log, _calls = self.run_script(before="BREAK.ExecuteCommand = true")
-        self.assertEqual(self.no_clock(log), ["ERROR in Init: these keys were not set up: f6 f7 f8 f9 f10",
+        self.assertEqual(self.no_clock(log), ["ERROR in Init: these keys were not set up: f6 f7 f8 f9 f10 f11",
                                               "loaded 9.9.9"])
 
     # ---- the settings: which columns show, and the buttons -------------------------------------
@@ -387,6 +411,137 @@ class Script(unittest.TestCase):
         log, _calls = self.run_script(before="BREAK.AddCCommand = true")
         lines = self.no_clock(log)
         self.assertIn("ERROR in Init: the settings commands were not set up", lines)
+
+    # ---- the Columns panel, and keeping the settings between runs of the game ----
+
+    KEPT = "%USER%/inventory_columns.xml"
+    SHAPE = "Scripts/mods/inventory_columns_settings.xml"
+
+    def saves(self, calls):
+        """What the script wrote to its file, in order: "<columns>,<buttons>"."""
+        out = []
+        for c in calls:
+            m = re.match(r"save (\S+) (\S+) columns=(\S+) buttons=(\S+)$", c)
+            if m:
+                self.assertEqual((m.group(1), m.group(2)), (self.SHAPE, self.KEPT))
+                out.append(f"{m.group(3)},{m.group(4)}")
+        return out
+
+    def test_f11_asks_the_inventory_for_its_columns_panel(self):
+        _log, calls = self.run_script(after='OUT = {} console("xs_columns_panel")')
+        self.assertEqual(calls, ["exec xs_columns_panel", "call ApseInventoryList -1 XsPanel()"])
+
+    def test_a_list_file_without_the_panel_is_an_error_line_and_goes_no_further(self):
+        log, _calls = self.run_script(after='BREAK.XsPanel = true console("xs_columns_panel")')
+        self.assertRegex(self.no_clock(log)[-1], r"^ERROR in Panel: .*boom in XsPanel")
+
+    def test_a_tick_in_the_panel_is_kept_and_every_screen_is_told(self):
+        log, calls = self.run_script(after='OUT = {} list("set:9:1") list("set:9:0")')
+        self.assertEqual(self.no_clock(log), ["columns: charisma noise", "buttons: off"])
+        self.assertEqual(self.saves(calls), ["9,1", "9,0"])
+        self.assertEqual(self.sent(calls), ["ApseInventoryList -1 9,1", "ItemTransfer -1 9,1",
+                                            "ApseInventoryList -1 9,0", "ItemTransfer -1 9,0"])
+
+    def test_the_same_choice_again_writes_and_sends_nothing(self):
+        log, calls = self.run_script(after='list("set:0:1") OUT = {} list("set:0:1") list("set:0:1")')
+        self.assertEqual((log, calls), ([], []))
+
+    def test_what_was_kept_is_read_at_start_and_the_screens_get_it(self):
+        log, calls = self.run_script(
+            before='STORE["%USER%/inventory_columns.xml"] = { columns = 9, buttons = 0 }',
+            after='list("player:inventory") chest("OnOpened")')
+        self.assertIn(f"load {self.SHAPE} {self.KEPT}", calls)
+        self.assertEqual(self.no_clock(log), ["loaded 9.9.9", "settings: columns charisma noise, buttons off",
+                                              "open inventory", "open chest"])
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 3 9,0", "ItemTransfer 0 9,0"])
+        self.assertEqual(self.saves(calls), [], "reading is not a change")
+
+    def test_a_choice_lasts_from_one_run_of_the_game_to_the_next(self):
+        # the first run's file is what the second run starts from
+        _log, calls = self.run_script(after='list("set:64:0")')
+        self.assertEqual(self.saves(calls), ["64,0"])
+        _log, calls = self.run_script(
+            before='STORE["%USER%/inventory_columns.xml"] = { columns = 64, buttons = 0 }',
+            after='list("options")')
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 3 64,0"])
+
+    def test_with_settings_kept_the_file_of_0_13_0_is_not_read(self):
+        log, calls = self.run_script(before="""
+            STORE["%USER%/inventory_columns.xml"] = { columns = 127, buttons = 1 }
+            FILES["inventory_columns.cfg"] = { "xs_columns none", "xs_buttons off" }
+        """, after='list("options")')
+        self.assertNotIn("exec exec inventory_columns.cfg", calls)
+        self.assertEqual(self.no_clock(log), ["loaded 9.9.9"])
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 3 127,1"])
+
+    def test_the_file_of_0_13_0_is_taken_over_once_when_nothing_is_kept_yet(self):
+        _log, calls = self.run_script(
+            before='FILES["inventory_columns.cfg"] = { "xs_columns charisma noise", "xs_buttons off" }')
+        self.assertEqual(self.saves(calls), ["9,1", "9,0"])
+
+    def test_a_typed_setting_is_kept_too_and_only_when_it_changes_something(self):
+        _log, calls = self.run_script(after="""
+            console("xs_columns noise") console("xs_columns noise") console("xs_columns")
+            console("xs_buttons off") console("xs_buttons off") console("xs_buttons maybe")
+            console("xs_columns armour")
+        """)
+        self.assertEqual(self.saves(calls), ["8,1", "8,0"])
+
+    def test_kept_settings_that_are_not_the_mods_are_left_alone_and_said(self):
+        for bad in ("{ columns = 128, buttons = 1 }", "{ columns = -1, buttons = 1 }", "{ columns = 9.5, buttons = 1 }",
+                    '{ columns = "9", buttons = 1 }', "{ columns = 9, buttons = 2 }", "{ columns = 9 }", "{}"):
+            log, calls = self.run_script(
+                before='STORE["%USER%/inventory_columns.xml"] = ' + bad
+                       + ' FILES["inventory_columns.cfg"] = { "xs_buttons off" }',
+                after='OUT2 = OUT list("options")')
+            lines = self.no_clock(log)
+            self.assertRegex(lines[1], r"^settings: the kept settings cannot be used \(columns .*\)\. "
+                                       r"Starting with everything showing\.$", bad)
+            self.assertIn("exec exec inventory_columns.cfg", calls, bad)
+            self.assertEqual(self.sent(calls)[-1], "ApseInventoryList 3 127,0", bad)
+            self.assertFalse([line for line in lines if "ERROR" in line], bad)
+
+    def test_a_kept_file_that_is_no_table_counts_as_none(self):
+        log, calls = self.run_script(before='STORE["%USER%/inventory_columns.xml"] = "junk"',
+                                     after='list("options")')
+        self.assertEqual(self.no_clock(log), ["loaded 9.9.9"])
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 3 127,1"])
+
+    def test_a_game_that_cannot_keep_settings_says_so_once_and_the_choice_still_shows(self):
+        for broken in ("CryAction = nil", "BREAK.LoadXML = true BREAK.SaveXML = true", "SAVE_SAYS_NO = true"):
+            log, calls = self.run_script(before=broken, after="""
+                list("set:9:1") console("xs_buttons off") list("set:1:0") list("options")
+            """)
+            lines = self.no_clock(log)
+            said = [line for line in lines if line.startswith("settings: the game did not keep them")]
+            self.assertEqual(len(said), 1, broken)
+            self.assertRegex(said[0], r"They last until the game closes\.$", broken)
+            self.assertEqual(self.sent(calls)[-1], "ApseInventoryList 3 1,0", broken)
+            self.assertFalse([line for line in lines if "ERROR" in line], broken)
+
+    def test_a_message_from_the_panel_that_is_not_a_choice_changes_nothing(self):
+        for bad in ("set:128:1", "set:9:2", "set:9", "set:-1:1", "set:nine:1", "set:9:1:1", "set:", "set: 9:1"):
+            log, calls = self.run_script(after=f'OUT = {{}} list("{bad}") list("options")')
+            self.assertEqual(self.no_clock(log), [f'settings: the screen sent "{bad}". Nothing changed.'], bad)
+            self.assertEqual(self.saves(calls), [], bad)
+            self.assertEqual(self.sent(calls), ["ApseInventoryList 3 127,1"], bad)
+
+    def test_the_kept_file_holds_what_its_shape_file_says(self):
+        # the game writes only what the shape file names; build.py packs it where the script looks
+        with open(os.path.join(ROOT, "src", "lua", "inventory_columns_settings.xml"), encoding="utf-8") as f:
+            shape = f.read()
+        self.assertEqual(re.findall(r'<Property name="(\w+)" type="(\w+)"/>', shape),
+                         [("columns", "int"), ("buttons", "int")])
+        self.assertRegex(shape, r'^<Definition root="Settings">')
+        with open(SCRIPT, encoding="utf-8") as f:
+            source = f.read()
+        self.assertIn("{ columns = settings.columns, buttons = settings.buttons }", source)
+        spec = importlib.util.spec_from_file_location("build_script", os.path.join(ROOT, "build.py"))
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        self.assertEqual(build.EXTRA_FILES["lua/inventory_columns_settings.xml"], self.SHAPE)
+        self.assertIn(f'local STORE_SHAPE = "{self.SHAPE}"', source)
+        self.assertIn(f'local STORE_FILE = "{self.KEPT}"', source)
 
     def test_the_log_reader_understands_what_the_script_writes(self):
         log, _calls = self.run_script(after="""

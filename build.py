@@ -20,7 +20,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JAR = os.path.join(ROOT, "tools", "ffdec", "ffdec.jar")
 MOD_ID = "inventory_columns"
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 # The game version the screen files were taken from. The manifest tells the game to load the mod
 # only on this version (and its hotfix letters), so after a game update the mod is switched off
 # instead of putting stale screens over new ones. Change it only after rebuilding from new files.
@@ -57,6 +57,10 @@ EXTRA_FILES = {
     # which runs after the UI exists. The file name must be the modid. Do NOT put it in
     # Scripts/Startup: registering a UI element listener that early crashes the game at launch.
     "lua/inventory_columns.lua": f"Scripts/mods/{MOD_ID}.lua",
+    # what the script's kept settings hold: the game's call that writes them to a file, and the
+    # one that reads them back, want this beside the table. The script names this path
+    # (STORE_SHAPE), and the names in it are the ones the script saves.
+    "lua/inventory_columns_settings.xml": f"Scripts/mods/{MOD_ID}_settings.xml",
 }
 MANIFEST_SHAPE = """<?xml version="1.0" encoding="utf-8"?>
 <kcd_mod>

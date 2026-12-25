@@ -1,0 +1,4 @@
+<Definition root="Settings">
+	<Property name="columns" type="int"/>
+	<Property name="buttons" type="int"/>
+</Definition>

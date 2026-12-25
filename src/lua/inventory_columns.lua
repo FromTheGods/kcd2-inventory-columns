@@ -2,16 +2,19 @@
 --   1. Tells the inventory screen the player's strength and agility, so auto equip can skip gear
 --      the player is too weak or too clumsy for. The screen raises OnXsEvent("player:<screen>")
 --      each time it becomes active; this answers with XsSetPlayer.
---   2. Registers console commands for the auto equip goals and binds keys to them. The commands
---      only do something while the inventory is open (the screen ignores them otherwise).
+--   2. Registers console commands for the auto equip goals and for the Columns panel, and binds
+--      keys to them. The commands only do something while the inventory is open (the screen
+--      ignores them otherwise).
 --   3. Writes the mod's lines to the game's log (kcd.log), each with the clock time: what auto
 --      equip planned and did, which of the mod's screens is open, and any error of its own that
 --      it caught. After a crash those lines say what the mod was doing, and when.
 --      tools/scripts/crash_report.py reads them.
---   4. Keeps the player's settings: which of the seven columns show (xs_columns) and whether the
---      mod's buttons do (xs_buttons). They are console commands; at start the script has the game
---      run the file inventory_columns.cfg from the game's folder, where a player writes them to
---      keep them. Each list asks for the settings when the game fills it ("options").
+--   4. Keeps the player's settings: which of the seven columns show and whether the mod's buttons
+--      do. The player sets them in the inventory's Columns panel (the screen sends "set:..."), or
+--      with the console commands xs_columns and xs_buttons. Every change is written to a small
+--      file in the game's own folder for the player (where its saves are), and read back at
+--      start, so a choice lasts. Each list asks for the settings when the game fills it
+--      ("options").
 -- The game loads this file as the mod's init script, after the UI exists.
 
 InventoryColumns = InventoryColumns or {}
@@ -81,6 +84,50 @@ local ALL_COLUMNS = 127
 local SETTINGS_FILE = "inventory_columns.cfg"
 local settings = { columns = ALL_COLUMNS, buttons = 1 }
 
+-- Where the settings are kept between runs of the game. The game's scripts cannot write a file
+-- of their own, but the game has one call that writes a table as a small XML file and one that
+-- reads it back; both want a second file that says what the table holds. That one is in the
+-- mod's pak (build.py puts it there). %USER% is the game's folder for the player, the one with
+-- the saves: Saved Games\kingdomcome2 on Windows. (Seen in game 1.5.6, 2026-12-25: the file is
+-- written at once, a file that is not there reads as nil, and neither writes a line to the log.)
+local STORE_SHAPE = "Scripts/mods/inventory_columns_settings.xml"
+local STORE_FILE = "%USER%/inventory_columns.xml"
+local storeFailed = false
+
+-- Reads the kept settings. Returns whether there were any: false for no file, for a game
+-- without the call, and for a file that holds something else than the mod wrote.
+local function loadStore()
+    local ok, kept = pcall(function() return CryAction.LoadXML(STORE_SHAPE, STORE_FILE) end)
+    if not ok or type(kept) ~= "table" then
+        return false
+    end
+    local columns, buttons = kept.columns, kept.buttons
+    if type(columns) ~= "number" or columns < 0 or columns > ALL_COLUMNS or columns ~= math.floor(columns)
+        or (buttons ~= 0 and buttons ~= 1) then
+        log("settings: the kept settings cannot be used (columns " .. tostring(columns) .. ", buttons "
+            .. tostring(buttons) .. "). Starting with everything showing.")
+        return false
+    end
+    settings.columns = columns
+    settings.buttons = buttons
+    return true
+end
+
+-- Writes the settings where loadStore finds them. A game that will not write them is said once:
+-- the settings then last until the game closes, as they did before build 0.14.0.
+local function saveStore()
+    local ok, done = pcall(function()
+        return CryAction.SaveXML(STORE_SHAPE, STORE_FILE, { columns = settings.columns, buttons = settings.buttons })
+    end)
+    if ok and done ~= false then
+        storeFailed = false
+    elseif not storeFailed then
+        storeFailed = true
+        log("settings: the game did not keep them (" .. tostring(ok and "it said no" or done)
+            .. "). They last until the game closes.")
+    end
+end
+
 local function columnNames(mask)
     if mask == ALL_COLUMNS then
         return "all"
@@ -134,7 +181,11 @@ local function setColumns(text)
         end
     end
     if words > 0 then
+        local changed = settings.columns ~= mask
         settings.columns = mask
+        if changed then
+            saveStore()
+        end
         sendSettingsToAll()
     end
     log("columns: " .. columnNames(settings.columns))
@@ -145,6 +196,7 @@ end
 local function setButtons(text)
     text = string.lower(tostring(text or ""))
     local word = string.match(text, "[%w_]+")
+    local before = settings.buttons
     if word == "on" or word == "1" then
         settings.buttons = 1
     elseif word == "off" or word == "0" then
@@ -154,9 +206,39 @@ local function setButtons(text)
         return
     end
     if word then
+        if settings.buttons ~= before then
+            saveStore()
+        end
         sendSettingsToAll()
     end
     log("buttons: " .. (settings.buttons == 1 and "on" or "off"))
+end
+
+-- The Columns panel in the inventory: the screen sends "set:<columns>:<buttons>" for every tick,
+-- the columns as the number the screens are sent (bit i for column i), the buttons as 1 or 0.
+-- Anything else changes nothing.
+local function setFromPanel(msg)
+    local columns, buttons = string.match(msg, "^set:(%d+):([01])$")
+    columns, buttons = tonumber(columns), tonumber(buttons)
+    if not columns or columns > ALL_COLUMNS then
+        log("settings: the screen sent \"" .. msg .. "\". Nothing changed.")
+        return
+    end
+    if columns == settings.columns and buttons == settings.buttons then
+        return
+    end
+    if columns ~= settings.columns then
+        settings.columns = columns
+        log("columns: " .. columnNames(columns))
+    end
+    if buttons ~= settings.buttons then
+        settings.buttons = buttons
+        log("buttons: " .. (buttons == 1 and "on" or "off"))
+    end
+    saveStore()
+    -- the list that sent it shows the choice already and takes this as nothing new; any other
+    -- screen that is up follows
+    sendSettingsToAll()
 end
 
 function InventoryColumns.SetColumns(text)
@@ -194,6 +276,8 @@ local function onListEvent(elementName, instanceId, args)
         sendSettings(elementName, instanceId)
     elseif string.sub(msg, 1, 5) == "idle:" then
         note(string.sub(msg, 6), instanceId, false)
+    elseif string.sub(msg, 1, 4) == "set:" then
+        setFromPanel(msg)
     elseif msg == "outfitnext" then
         -- the character panel owns the outfit buttons; ask it to press "next outfit"
         log("outfit: asking the character panel for the next one")
@@ -246,13 +330,24 @@ function InventoryColumns.Equip(goal)
     end)
 end
 
--- goal number (9 = set up all three outfits), command name, key
+-- Opens the Columns panel in the inventory, or shuts it. A call of its own and not one more
+-- number for XsEquip: a list file from before build 0.14.0 (another mod's, or an old add-on)
+-- has no XsPanel and does nothing, where it would take an unknown number for a goal.
+function InventoryColumns.Panel()
+    guard("Panel", function()
+        UIAction.CallFunction("ApseInventoryList", -1, "XsPanel")
+    end)
+end
+
+-- what the key does (a goal number for auto equip, 9 = set up all three outfits; or the Lua to
+-- run), command name, key
 local COMMANDS = {
     { 0, "xs_equip_protection", "f6" },
     { 1, "xs_equip_charisma", "f7" },
     { 2, "xs_equip_stealth", "f8" },
     { 3, "xs_equip_balanced", "f9" },
     { 9, "xs_equip_all_outfits", "f10" },
+    { "InventoryColumns.Panel()", "xs_columns_panel", "f11" },
 }
 
 function InventoryColumns:Init()
@@ -268,7 +363,11 @@ function InventoryColumns:Init()
     local failed = {}
     for _, c in ipairs(COMMANDS) do
         local ok = pcall(function()
-            System.AddCCommand(c[2], "InventoryColumns.Equip(" .. c[1] .. ")", "Inventory Columns: auto equip")
+            if type(c[1]) == "number" then
+                System.AddCCommand(c[2], "InventoryColumns.Equip(" .. c[1] .. ")", "Inventory Columns: auto equip")
+            else
+                System.AddCCommand(c[2], c[1], "Inventory Columns: the Columns panel")
+            end
         end)
         local ok2 = pcall(function() System.ExecuteCommand("bind " .. c[3] .. " " .. c[2]) end)
         if not (ok and ok2) then
@@ -300,10 +399,14 @@ function InventoryColumns:Init()
         log("ERROR in Init: the settings commands were not set up")
         return
     end
-    -- The player's own settings: the game runs the file's lines as console commands. No file is
-    -- the usual case and writes nothing. (The game's scripts cannot read a loose file themselves;
-    -- "exec" can, from the game's folder: seen in game 1.5.6, 2026-12-24.)
-    pcall(function() System.ExecuteCommand("exec " .. SETTINGS_FILE) end)
+    -- The player's own settings, as kept the last time one changed. Only with nothing kept yet is
+    -- the file of build 0.13.0 read: the game runs its lines as console commands, and those keep
+    -- what they set, so from then on the kept settings are the ones that count. No file of either
+    -- kind is the usual case and writes nothing. (The game's scripts cannot read a loose file
+    -- themselves; "exec" can, from the game's folder: seen in game 1.5.6, 2026-12-24.)
+    if not loadStore() then
+        pcall(function() System.ExecuteCommand("exec " .. SETTINGS_FILE) end)
+    end
     if settings.columns ~= ALL_COLUMNS or settings.buttons ~= 1 then
         log("settings: columns " .. columnNames(settings.columns) .. ", buttons " .. (settings.buttons == 1 and "on" or "off"))
     end

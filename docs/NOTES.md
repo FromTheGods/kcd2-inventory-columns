@@ -634,8 +634,9 @@ counts those as the script failing.
 **Where a setting can live: what the game allows (seen in game 1.5.6, 2026-12-24).**
 
 - The game's Lua has no `io`, and `os` has only `clock` and `time`. `System.LoadTextFile` and
-  `Script.LoadScript` read only files inside paks. A script cannot read or write a loose file.
-  (`loadfile` does read one from the game's folder; not used, it runs the file as code.)
+  `Script.LoadScript` read only files inside paks. A script cannot read or write a loose file
+  with any of these. (`loadfile` does read one from the game's folder; not used, it runs the
+  file as code.) **Found a day later:** `CryAction.SaveXML` does write one. See the next section.
 - `System.CreateCVar` and `System.SaveConfiguration` do not exist. `System.GetCVar` on a name
   the game does not know raises an error.
 - The game reads `<mod folder>/mod.cfg` and `<game>/user.cfg` at start, **before** any mod's
@@ -690,6 +691,107 @@ Deliverance II\Content`, and whether `exec` finds the file there is not tried.
 
 **Left as it is.** On the chest screen the hover text of the column stays the old one after a
 click steps it, until the mouse leaves and comes back (it was so before this build).
+
+## The Columns panel, and settings that last (build 0.14.0, 2026-12-25)
+
+Asked for the day after 0.13.0: no typed commands to switch the layout, and the choice should
+be permanent, "maybe in the settings page".
+
+**What the player has.** A small button in the list's header, left of the columns (three bars),
+and the key F11. Either opens a panel with eight tick boxes: the seven columns and "Auto equip
+buttons". A tick changes the list at once and is kept: the next start of the game has it. With
+the buttons hidden the panel's own button is hidden too, and F11 is the way back in (the status
+line says so). The console commands of 0.13.0 still work and are now kept as well.
+
+**Why not the game's Settings page (looked at in game 1.5.6).** The page is `Libs/UI/Menu.gfx`
+with `Libs/UI/UIElements/Menu.xml`, and the game's program fills it (`PreparePage`,
+`AddChoicesButton`, `AddChoiceOption`, `ShowPage`; it hears `OnInteractiveChoice` back). The
+tables `Libs/Tables/ui/menu_pages.xml`, `menu_buttons.xml` and `menu_choices.xml` hold only ids
+and texts. Which buttons a page has, and what is saved from it, is in the program, so a mod
+cannot add an entry that the game keeps. The player's profile
+(`Saved Games\kingdomcome2\profiles\default\attributes.xml`) holds the game's own settings, and
+the scripts have no call that reads or writes it.
+
+**Where the choice is kept: three things tried (2026-12-25, Steam copy, test-only probe mods).**
+
+1. *In the save game.* The game's `player.lua` has `Player:OnSaveAI(save)` and `OnLoadAI`, which
+   copy the table `player.AI`. A number put in `player.AI` was gone after "Save & Quit" and
+   Continue. A wrapper around `OnSaveAI`, `OnLoadAI`, `OnSave` and `OnLoad` on the `Player` table
+   logged no call on a save or a load: the game does not use them for the player. (It would have
+   been one choice per save, too.) Dropped.
+2. *What the scripts can call.* A list of every function in the game's script tables whose name
+   has save, store, profile, config, write, file and the like in it. Nearly all are an entity's
+   own `OnSave`. Two are not: `CryAction.SaveXML` and `CryAction.LoadXML`.
+3. *Those two.* They are CryEngine's own: `CryAction.SaveXML(shapeFile, dataFile, table)` writes
+   a table as a small XML file, `CryAction.LoadXML(shapeFile, dataFile)` reads it back as a
+   table. The shape file says what the table holds and can be inside a pak:
+
+       <Definition root="Settings">
+         <Property name="columns" type="int"/>
+         <Property name="buttons" type="int"/>
+       </Definition>
+
+   Seen in game: with the data file at `%USER%/<name>.xml` the file is written at once, to
+   `Saved Games\kingdomcome2\<name>.xml`, as `<Settings columns="93" buttons="0" />`, and reads
+   back as a table of numbers. `%USER%/profiles/<name>.xml` works the same. A file that is not
+   there reads as nil, and neither call writes a line to the log. A bare name with no `%USER%`
+   answers true and writes nothing that can be found or read back. `System.IsFileExist` says 0
+   for the `%USER%` file even when it is there.
+
+So the mod keeps its two numbers in `%USER%/inventory_columns.xml`, shaped by
+`Scripts/mods/inventory_columns_settings.xml` in its pak (`src/lua/`, packed by `build.py`).
+One file for the whole game, not one per save, and the Workshop copy and a manual copy share it.
+
+**The rules in the script.**
+
+- At start the kept file is read. Only when there is none is `inventory_columns.cfg` run: its
+  commands keep what they set, so it is taken over once, and after that the kept file is what
+  counts. (A player of 0.13.0 who edits the cfg later sees no change. The readme says the file
+  is no longer needed.)
+- A change is written when it happens, and only a change: reading, a command with nothing after
+  it, and the same choice again write nothing.
+- A kept file that holds something else than the mod wrote (a number out of range, a missing
+  value) is left alone, said in one plain line, and the start goes on as if there were none.
+- A game that will not write (no such call, or it answers false) is said once; the choice then
+  lasts until the game closes, as in 0.13.0. None of these lines says `ERROR in`: nothing of
+  the mod's failed.
+
+**In the screen** (`src/ours/list/chrome.as`, the last part; `fc_xsPanel` in `job.as`).
+
+- The panel is a clip of its own on `g_Content` (depth 9000), made the first time it is asked
+  for, placed under the button. Its background is a child clip with an empty `onPress`, so a
+  click on the panel does not reach the row under it. The press must not be on the panel
+  itself: in this Flash a clip with a press takes the clicks of the clips inside it.
+- A click on a row (`XsPanelPress`) applies the choice with the same `XsApplyOptions` the
+  script's answer uses, then sends `onXsEvent "set:<columns>:<buttons>"`. The script keeps it
+  and sends `XsSetOptions` to every list and chest screen; the list that sent it has the choice
+  already and does nothing more.
+- While auto equip runs a click is refused with a status line: a new choice draws the rows
+  again, and the run is working through them.
+- The panel shuts when the list stops being the active one and when the list becomes another
+  screen. A trader's lists and the chest have no panel; they follow the choice.
+- F11 is a function of its own, `XsPanel` (declared in `ApseInventoryList.xml`), not one more
+  number for `XsEquip`. A list file from before this build has no `XsPanel` and does nothing.
+  It would have taken an unknown number for an auto equip goal: `fc_xsEquip` passes anything it
+  does not know on to `XsEquipGoal`. This matters for a player whose Engine Tweaks add-on is
+  older than the main mod.
+- The status line has room for about 36 letters before the money in the bottom bar. The two
+  lines the panel writes are held under that by a test.
+
+**Seen in game (Steam copy 1.5.6, 2026-12-25).** Without Engine Tweaks: the button in the
+header with its hover text; the panel with eight ticks, icons and names; three columns ticked
+off one after the other, the list following each time and the names getting the room; the
+buttons ticked off (header buttons, outfit pickers and "Set all 3" gone, the panel staying);
+F11 shutting and opening the panel; `columns:` and `buttons:` lines in the log;
+`inventory_columns.xml` holding `columns="113" buttons="0"`; the chest screen opening with a
+chosen column. Then the game closed and started again, this time with Engine Tweaks' screens
+and the add-on built from this code: `settings: columns charisma stab slash blunt, buttons off`
+in the log and the inventory opening that way; F11 with the buttons hidden; everything ticked
+back on; the button shutting the panel. No error line in `kcd.log` in either run.
+
+**Not seen.** A click in the panel while auto equip runs (tests only). The Game Pass copy:
+where `%USER%` is there, and whether the file is written, is not tried. A controller: the
+panel is mouse only (F11 opens it, a click ticks).
 
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
