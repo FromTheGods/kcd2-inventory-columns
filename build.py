@@ -19,7 +19,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 JAR = os.path.join(ROOT, "tools", "ffdec", "ffdec.jar")
 MOD_ID = "inventory_columns"
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 # The game version the screen files were taken from. The manifest tells the game to load the mod
 # only on this version (and its hotfix letters), so after a game update the mod is switched off
 # instead of putting stale screens over new ones. Change it only after rebuilding from new files.
@@ -36,6 +36,8 @@ EXTRA_FILES = {
     # the game's own element definition with key events switched on, one function and one event added
     "uielements/ApseInventoryList.xml": "Libs/UI/UIElements/ApseInventoryList.xml",
     "uielements/ApseCharacter.xml": "Libs/UI/UIElements/ApseCharacter.xml",
+    # the chest and loot screen's definition with one function added (the player's choice of columns)
+    "uielements/ItemTransfer.xml": "Libs/UI/UIElements/ItemTransfer.xml",
     # answers the screen's request for the player's strength and agility:
     # Loaded by the game as the mod's init script ("Loading lua init script for mod <modid>"),
     # which runs after the UI exists. The file name must be the modid. Do NOT put it in

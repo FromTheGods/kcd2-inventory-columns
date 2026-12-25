@@ -185,8 +185,11 @@ still break is what our code *uses* of the game's (`g_Data`, `g_CurrentOutfit`, 
    (`steamapps\common\KCD2Mod\Tools\SteamWorkshopUploader`); the item is already selected. It
    shows the description stripped, and uploading that would wipe the page, so paste the whole
    DESCRIPTION field back from `publish/steam-workshop-page.txt`, give the folder and the cover
-   picture, add a change note, press Upload. The first press can do nothing: press again, then
-   check on Steam that there is still one item. Then run the file's "BEFORE IT GOES PUBLIC"
+   picture, press Upload. The first press can do nothing: press again, then check on Steam that
+   there is still one item. The uploader has no field for a change note (seen 2026-12-24,
+   0.12.0): add it afterwards on the item's page on the Steam site, under "Change Notes". The
+   uploader also takes real mouse and keyboard input only, so an assistant driving it needs
+   control of the whole screen, not of a window in the background. Then run the file's "BEFORE IT GOES PUBLIC"
    list on the Steam copy: let Steam fetch the update and test from the real subscription.
 6. Keep the two page files in step. They share the description text, so a change to one goes
    into the other, in the same pull request, before anything is pasted to either site.

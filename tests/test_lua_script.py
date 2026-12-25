@@ -31,10 +31,29 @@ OUT = {}
 local function put(kind, text) OUT[#OUT + 1] = kind .. " " .. text end
 BREAK = {}   -- names of game functions that raise an error when called
 local function maybe_break(name) if BREAK[name] then error("boom in " .. name) end end
+COMMANDS = {}   -- console commands the script registered: name -> the Lua text the game runs
+FILES = {}      -- config files in the game's folder: name -> its lines
 System = {
     LogAlways = function(text) put("L", text) end,
-    AddCCommand = function(name, code, help) maybe_break("AddCCommand") put("C", "command " .. name .. " = " .. code) end,
-    ExecuteCommand = function(text) maybe_break("ExecuteCommand") put("C", "exec " .. text) end,
+    AddCCommand = function(name, code, help)
+        maybe_break("AddCCommand")
+        put("C", "command " .. name .. " = " .. code)
+        COMMANDS[name] = code
+    end,
+    -- The console, as seen in game 1.5.6: "exec <file>" runs a file's lines as commands (a file
+    -- that is not there does nothing); a command made with AddCCommand has %line swapped for
+    -- what was typed after its name, in double quotes, and is then run as Lua.
+    ExecuteCommand = function(text)
+        maybe_break("ExecuteCommand")
+        put("C", "exec " .. text)
+        local name, rest = string.match(text, "^(%S+)%s*(.-)%s*$")
+        if name == "exec" then
+            for _, line in ipairs(FILES[rest] or {}) do System.ExecuteCommand(line) end
+        elseif COMMANDS[name] then
+            local code = string.gsub(COMMANDS[name], "%%line", function() return '"' .. rest .. '"' end)
+            assert(loadstring(code))()
+        end
+    end,
     -- the game's clock, as seen in game 1.5.6 (year counts from 1900, mon from 0)
     GetLocalOSTime = function()
         return { hour = 7, min = 5, sec = 9, mday = 24, mon = 11, year = 126, wday = 4, yday = 357, isdst = 1 }
@@ -61,6 +80,8 @@ player = { soul = {
 -- what the list screen and the chest screen send
 function list(msg, id) InventoryColumns:OnXsEvent("ApseInventoryList", id or 3, "OnXsEvent", { [0] = msg }) end
 function chest(event) InventoryColumns:OnXsTransferEvent("ItemTransfer", 0, event, {}) end
+-- what a player types in the console
+function console(text) System.ExecuteCommand(text) end
 """
 
 
@@ -145,9 +166,10 @@ class Script(unittest.TestCase):
         """)
         self.assertEqual(self.no_clock(log)[1:],
                          ["open inventory", "closed inventory", "open trader", "closed trader"])
-        # the two numbers are sent every time the list asks, to the list that asked
+        # the settings and the two numbers are sent every time the list asks, to the list that asked
         self.assertEqual([c for c in calls if c.startswith("call ")],
-                         ["call ApseInventoryList 3 XsSetPlayer(14,11)"] * 3)
+                         ["call ApseInventoryList 3 XsSetOptions(127,1)",
+                          "call ApseInventoryList 3 XsSetPlayer(14,11)"] * 3)
 
     def test_a_screen_made_of_two_lists_is_open_while_either_is_active(self):
         # at a trader the cursor moves from one list to the other: the second becomes active,
@@ -222,7 +244,9 @@ class Script(unittest.TestCase):
             list("something new")
         """)
         self.assertEqual(self.no_clock(log)[1:], ["open inventory"])
-        self.assertEqual(len([c for c in calls if c.startswith("call ")]), 1)
+        self.assertEqual([c for c in calls if c.startswith("call ")],
+                         ["call ApseInventoryList 3 XsSetOptions(127,1)",
+                          "call ApseInventoryList 3 XsSetPlayer(14,11)"])
 
     def test_equip_passes_the_goal_to_the_list(self):
         _log, calls = self.run_script(after="InventoryColumns.Equip(9)")
@@ -263,6 +287,106 @@ class Script(unittest.TestCase):
         log, _calls = self.run_script(before="BREAK.ExecuteCommand = true")
         self.assertEqual(self.no_clock(log), ["ERROR in Init: these keys were not set up: f6 f7 f8 f9 f10",
                                               "loaded 9.9.9"])
+
+    # ---- the settings: which columns show, and the buttons -------------------------------------
+
+    def sent(self, calls):
+        """The settings as the screens were told them, in order: "<screen> <id> <columns>,<buttons>"."""
+        out = []
+        for c in calls:
+            m = re.match(r"call (\w+) (-?\d+) XsSetOptions\((\d+),(\d+)\)$", c)
+            if m:
+                out.append(f"{m.group(1)} {m.group(2)} {m.group(3)},{m.group(4)}")
+        return out
+
+    def test_with_no_settings_file_every_column_and_the_buttons_show(self):
+        log, calls = self.run_script(after='list("player:inventory") chest("OnOpened")')
+        self.assertIn("command xs_columns = InventoryColumns.SetColumns(%line)", calls)
+        self.assertIn("command xs_buttons = InventoryColumns.SetButtons(%line)", calls)
+        self.assertIn("exec exec inventory_columns.cfg", calls)
+        self.assertEqual(self.no_clock(log), ["loaded 9.9.9", "open inventory", "open chest"])
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 3 127,1", "ItemTransfer 0 127,1"])
+
+    def test_the_settings_file_is_read_at_start_and_both_screens_are_told_when_they_open(self):
+        log, calls = self.run_script(
+            before='FILES["inventory_columns.cfg"] = { "xs_columns charisma noise", "xs_buttons off" }',
+            after='list("player:inventory") chest("OnOpened")')
+        lines = self.no_clock(log)
+        self.assertEqual(lines[:4], ["loaded 9.9.9", "columns: charisma noise", "buttons: off",
+                                     "settings: columns charisma noise, buttons off"])
+        # charisma is column 0 and noise column 3: 1 + 8
+        self.assertEqual(self.sent(calls)[-2:], ["ApseInventoryList 3 9,0", "ItemTransfer 0 9,0"])
+
+    def test_each_list_of_a_trader_screen_gets_the_settings_when_the_game_fills_it(self):
+        # both lists ask before either is the active one; neither waits for the cursor
+        log, calls = self.run_script(after="""
+            console("xs_columns noise")
+            OUT = {}
+            list("options", 1) list("options", 2)
+            list("player:trader", 1)
+        """)
+        self.assertEqual(self.sent(calls), ["ApseInventoryList 1 8,1", "ApseInventoryList 2 8,1",
+                                            "ApseInventoryList 1 8,1"])
+        self.assertEqual(self.no_clock(log), ["open trader"])
+
+    def test_each_column_has_its_own_bit(self):
+        names = ["charisma", "conspicuousness", "visibility", "noise", "stab", "slash", "blunt"]
+        typed = " ".join(f'console("xs_columns {n}")' for n in names)
+        _log, calls = self.run_script(after=typed)
+        self.assertEqual([s for s in self.sent(calls) if s.startswith("ApseInventoryList")],
+                         [f"ApseInventoryList -1 {2 ** i},1" for i in range(7)])
+
+    def test_typing_a_setting_tells_both_screens_at_once(self):
+        log, calls = self.run_script(after="""
+            console("xs_columns none")
+            console("xs_columns Charisma, charisma  STAB")
+            console("xs_columns all")
+            console("xs_buttons off")
+            console("xs_buttons ON")
+        """)
+        self.assertEqual(self.no_clock(log)[1:], ["columns: none", "columns: charisma stab", "columns: all",
+                                                  "buttons: off", "buttons: on"])
+        self.assertEqual(self.sent(calls), [
+            "ApseInventoryList -1 0,1", "ItemTransfer -1 0,1",
+            "ApseInventoryList -1 17,1", "ItemTransfer -1 17,1",
+            "ApseInventoryList -1 127,1", "ItemTransfer -1 127,1",
+            "ApseInventoryList -1 127,0", "ItemTransfer -1 127,0",
+            "ApseInventoryList -1 127,1", "ItemTransfer -1 127,1"])
+
+    def test_a_setting_with_nothing_after_it_says_what_is_set_and_changes_nothing(self):
+        log, calls = self.run_script(after='console("xs_columns charisma") console("xs_columns") console("xs_buttons")')
+        self.assertEqual(self.no_clock(log)[1:], ["columns: charisma", "columns: charisma", "buttons: on"])
+        self.assertEqual(len(self.sent(calls)), 2)
+
+    def test_a_word_the_setting_does_not_know_changes_nothing(self):
+        log, calls = self.run_script(after="""
+            console("xs_columns charisma")
+            console("xs_columns charisma armour")
+            console("xs_buttons maybe")
+            list("player:inventory")
+        """)
+        lines = self.no_clock(log)[1:]
+        self.assertEqual(lines[0], "columns: charisma")
+        self.assertRegex(lines[1], r'^columns: "armour" is not one of: all none charisma .* blunt\. Nothing changed\.$')
+        self.assertEqual(lines[2], 'buttons: "maybe" is not on or off. Nothing changed.')
+        self.assertEqual(self.sent(calls)[-1], "ApseInventoryList 3 1,1")
+        self.assertFalse([line for line in lines if "ERROR" in line])
+
+    def test_a_screen_that_will_not_take_the_settings_is_not_an_error(self):
+        # another mod's copy of the screen file has no such function
+        log, calls = self.run_script(after="""
+            BREAK.XsSetOptions = true
+            console("xs_columns none")
+            list("player:inventory")
+            chest("OnOpened")
+        """)
+        self.assertEqual(self.no_clock(log)[1:], ["columns: none", "open inventory", "open chest"])
+        self.assertIn("call ApseInventoryList 3 XsSetPlayer(14,11)", calls)
+
+    def test_settings_commands_that_cannot_be_made_are_an_error_line(self):
+        log, _calls = self.run_script(before="BREAK.AddCCommand = true")
+        lines = self.no_clock(log)
+        self.assertIn("ERROR in Init: the settings commands were not set up", lines)
 
     def test_the_log_reader_understands_what_the_script_writes(self):
         log, _calls = self.run_script(after="""

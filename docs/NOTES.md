@@ -168,6 +168,8 @@ and how the panel rounds charisma (several readings look rounded up, two do not)
   `tools/scripts/dds_preview.py` turns such textures into PNGs to look at (needs Pillow).
 - New sort ids are 16 to 29 (two per column, descending first). In the wide list the header
   buttons are `sort8` to `sort14`; in the narrow one it is one clip, `xsHead`.
+- Which columns show, and whether the buttons do, is the player's choice since 0.13.0: see
+  "Choosing the columns, and the buttons".
 
 ## Display rules (fitted in game, version 1.5.6)
 
@@ -609,6 +611,85 @@ these two places; add a row when a new one is understood. Addresses change with 
 build, so a row is tied to the build name.
 
 Still to do: try to make it happen on the test PC with only this mod on, then with it off.
+
+## Choosing the columns, and the buttons (build 0.13.0, 2026-12-24)
+
+Two players asked for it on Nexus: one wanted fewer columns, one wanted the keys without
+anything added to the screen. Both are one feature. Change nothing and the mod is as before.
+
+**What the player has.** Two console commands, and a file to keep them in:
+
+| Command | Does |
+|---|---|
+| `xs_columns charisma noise` | shows only the columns named (`charisma conspicuousness visibility noise stab slash blunt`, any order) |
+| `xs_columns none` / `xs_columns all` | none of them / all seven |
+| `xs_buttons off` / `xs_buttons on` | hides or shows the auto equip buttons, the outfit pickers and "Set all 3". The keys work either way, and the status line still says what a key did |
+| either one with nothing after it | writes what is set to the log |
+
+`inventory_columns.cfg` in the game's folder (beside `kcd.log`) holds those same lines; the
+script has the game run it at start. A word it does not know changes nothing and writes a
+plain line (`columns: "armour" is not one of: ...`), not an `ERROR in` line: `crash_report.py`
+counts those as the script failing.
+
+**Where a setting can live: what the game allows (seen in game 1.5.6, 2026-12-24).**
+
+- The game's Lua has no `io`, and `os` has only `clock` and `time`. `System.LoadTextFile` and
+  `Script.LoadScript` read only files inside paks. A script cannot read or write a loose file.
+  (`loadfile` does read one from the game's folder; not used, it runs the file as code.)
+- `System.CreateCVar` and `System.SaveConfiguration` do not exist. `System.GetCVar` on a name
+  the game does not know raises an error.
+- The game reads `<mod folder>/mod.cfg` and `<game>/user.cfg` at start, **before** any mod's
+  script runs, and takes only `name = value` lines for variables it already has. A command of
+  ours in there is "invalid configuration line".
+- `System.ExecuteCommand("exec <file>.cfg")` runs a loose file's lines as console commands: from
+  the game's folder, from `%USER%/` (`Saved Games\kingdomcome2`), from a full path, and from
+  inside a pak. It runs at once, and a file that is not there writes no line. This is what the
+  mod uses, for the game's folder only.
+- `System.AddCCommand(name, "Fn(%line)")`: the game puts everything typed after the command
+  where `%line` stands, as one text in double quotes. `%1` is not replaced.
+
+**How it reaches the screens.** The script keeps two numbers: the columns as bits (bit i is
+column i, 0 charisma to 6 blunt; all seven is 127) and the buttons (1 or 0). Both screen files
+have a new function, `XsSetOptions(Columns, Buttons)` (declared in
+`Libs/UI/UIElements/ApseInventoryList.xml` and, new in the pak, `ItemTransfer.xml`):
+
+- A list asks for them when the game fills it: `fc_setItems` calls `XsAskOptions`, which sends
+  `onXsEvent "options"`, and the script answers that list. A trader screen is two lists and each
+  asks for itself, so neither waits for the cursor. The script also answers on `player:`.
+- The chest screen gets them on its `OnOpened` event.
+- A command sends them to every list and chest screen at once (instance -1), so a change shows
+  with the screen open.
+
+**In the screens.**
+
+- `ItemView.XS_MASK` is the choice. `ItemView.XsLayout(mask)` works out the wide list: the
+  columns that show stand together at the right of the band, in their usual order, 76 wide
+  each; the item name gets the room they leave, up to the game's own 700. All seven gives the
+  numbers the mod always had (a test holds that).
+- With no column at all `InventoryData.XsEnabled()` is false, and everything that hangs on it
+  goes back to the game's own: the six cells and the six headers return to where the game put
+  them (`XS_HOME`, `g_XsSortHome`: remembered the first time they are moved), the game's column
+  lines come back, the name is 700 wide.
+- A sort by a hidden column is not offered: `ItemView.XsSortShown` and `XsSkip` are used by the
+  game's `SetSort`, `SortPrev` and `SortNext` (three lines in the `InventoryData` patch). A list
+  sorted by a column that goes away is sorted by name.
+- On the chest screen the one column steps only through the chosen columns (`XsNextShown`).
+
+**Seen in game (Steam copy 1.5.6, 2026-12-24).** The file read at start (`columns: ...`,
+`settings: ...` in the log) and the inventory opening with those columns; changes typed with
+the inventory open (three columns, five, one, none, all); none looking as the game's own list;
+buttons off and on, with F7 still running and its status line showing; a click on a header
+sorting, and the list going back to name order when that column was hidden; the wrong word
+writing its plain line; the chest screen showing a chosen column, stepping between two, none
+and all; a start with no file writing only the `loaded` line. One start ran a build where only
+the `options` answer could deliver the settings, and the inventory had them.
+
+**Not seen.** A trader screen with a setting on (the two lists use the `options` answer seen on
+the inventory). The Game Pass copy: its game folder is `C:\XboxGames\Kingdom Come-
+Deliverance II\Content`, and whether `exec` finds the file there is not tried.
+
+**Left as it is.** On the chest screen the hover text of the column stays the old one after a
+click steps it, until the mouse leaves and comes back (it was so before this build).
 
 ## Hearing about new comments (2026-12-24)
 

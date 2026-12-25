@@ -25,7 +25,7 @@ Quality of Life, Gameplay, Utilities for Players
 
 
 ===== MOD VERSION =====
-0.12.0
+0.13.0
 
 
 ===== AUTHOR =====
@@ -50,6 +50,7 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
+[*][b]Your choice:[/b] show only the columns you want, or hide the buttons and use only the keys. See Settings below.
 [/list]
 The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
 
@@ -61,6 +62,15 @@ The game does not average your clothes. Measured in game, one piece at a time:
 [*]Every piece you wear adds noise, even a hidden one.
 [/list]
 So a fine shirt under a plain coat is worth nothing, and the goals take a plain outer piece off when it hides a better one.
+
+[size=4][b]Settings (optional)[/b][/size]
+Out of the box all seven columns and all the buttons show. To change that, press [b]~[/b] in the game to open the console, type a line and press Enter:
+[list]
+[*][b]xs_columns charisma noise[/b] shows only the columns you name (charisma, conspicuousness, visibility, noise, stab, slash, blunt)
+[*][b]xs_columns none[/b] shows none of them, [b]xs_columns all[/b] brings all seven back
+[*][b]xs_buttons off[/b] hides the mod's buttons; F6 to F10 still work. [b]xs_buttons on[/b] brings them back
+[/list]
+With fewer columns the item names get more room. A typed setting lasts until you close the game. To keep it, put the same lines in a text file named [b]inventory_columns.cfg[/b] in the game's folder (the one that holds kcd.log; on Steam: right-click the game, Manage, Browse local files). The game reads it at every start. Tested on the Steam copy; not yet on PC Game Pass.
 
 [size=4][b]Installation[/b][/size]
 Unzip. You get a folder named [b]inventory_columns[/b].
@@ -109,13 +119,19 @@ The mod's code (ActionScript, Lua and the build tools) and this page's text were
 
 
 ===== FILE =====
-Main file: InventoryColumns-0.12.0.zip, shown as "Inventory Columns and Auto Equip", version 0.12.0
+Main file: InventoryColumns-0.13.0.zip, shown as "Inventory Columns and Auto Equip", version 0.13.0
 File description:
 For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
 "Allow mod manager download": off until the zip has been tried with Vortex.
 
 
 ===== CHANGELOG =====
+0.13.0
+- New, optional: choose which of the seven columns show. Fewer columns leave more room for item names.
+- New, optional: hide the mod's buttons and use only the keys (F6 to F10).
+- Type xs_columns or xs_buttons in the console, or keep them in a file named inventory_columns.cfg in the game's folder. See Settings in the description.
+- Change nothing and the mod looks as it did.
+
 0.12.0
 - Nothing new to see in the game. This version helps find the cause of crashes.
 - The mod's lines in kcd.log now carry the time, say which of its screens is open (inventory, trader, chest), and say when a run starts.

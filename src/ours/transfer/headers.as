@@ -87,6 +87,20 @@ function XsShowHeaders()
    XsHeadOf(0)._visible = _loc1_;
    XsHeadOf(1)._visible = _loc1_;
 }
+// The next of the chosen columns after column from; from itself when it is the only one.
+function XsNextShown(from)
+{
+   var _loc1_ = 1;
+   while(_loc1_ <= 7)
+   {
+      if(ItemView.XsColumnOn((from + _loc1_) % 7))
+      {
+         return (from + _loc1_) % 7;
+      }
+      _loc1_ = _loc1_ + 1;
+   }
+   return from;
+}
 function XsPress(idx)
 {
    var _loc2_ = GetData(Number(idx));
@@ -94,15 +108,59 @@ function XsPress(idx)
    var _loc3_ = g_XsShown;
    if(_loc1_ >= 16)
    {
-      _loc3_ = (Math.floor((_loc1_ - 16) / 2) + 1) % 7;
+      _loc3_ = XsNextShown(Math.floor((_loc1_ - 16) / 2));
    }
    _loc2_.SetSort(16 + _loc3_ * 2,false,_root.UpdateSortButtons);
+}
+// The player's choice of columns, from the script: this screen's one column steps through the
+// chosen ones only, and is not there at all when none is chosen. buttons is for the inventory
+// screen; this one has none of the mod's.
+function fc_xsSetOptions(columns, buttons)
+{
+   var _loc3_ = Number(columns);
+   if(isNaN(_loc3_) || _loc3_ < 0 || _loc3_ > 127)
+   {
+      _loc3_ = 127;
+   }
+   if(ItemView.XS_MASK == _loc3_)
+   {
+      return undefined;
+   }
+   ItemView.XS_MASK = _loc3_;
+   if(_loc3_ > 0 && !ItemView.XsColumnOn(g_XsShown))
+   {
+      g_XsShown = XsNextShown(g_XsShown);
+   }
+   XsLabels();
+   XsShowHeaders();
+   var _loc1_ = 0;
+   var _loc2_;
+   while(_loc1_ < 2)
+   {
+      _loc2_ = GetData(_loc1_);
+      if(_loc2_ != undefined)
+      {
+         if(!ItemView.XsSortShown(_loc2_.CurrentSort))
+         {
+            _loc2_.SetSort(InvEnum.SORT_NAME_ASC,false,_root.UpdateSortButtons);
+         }
+         else
+         {
+            _loc2_.DataChanged();
+         }
+      }
+      _loc1_ = _loc1_ + 1;
+   }
 }
 function XsInitHeaders()
 {
    g_XsIcons = ["character_charisma","character_conspicuousness","character_visibility","character_noise"];
    g_XsTips = ["ui_charisma","ui_conspicuousness","ui_visibility","ui_noise","ui_armor_stab","ui_armor_slash","ui_armor_blunt"];
    g_XsShown = 0;
+   if(ItemView.XS_MASK > 0 && !ItemView.XsColumnOn(0))
+   {
+      g_XsShown = XsNextShown(0);
+   }
    var _loc3_ = 0;
    var _loc2_;
    var _loc4_;

@@ -6,15 +6,19 @@ vanilla: uielements/ApseInventoryList.xml
 vanilla-sha256: a280c77a28d8ccb05c22762b84683f06d1d6127dc73259e763550062f9117877
 vanilla-bytes: 8453
 vanilla-lines: 209
-result-sha256: c9026b39103e53bf3c5b39e92b875edc7afbf99655b6de733617bc6fe6ad9e67
-result-bytes: 9065
-result-lines: 227
+result-sha256: a3e30db2d42ad60f03fdaed0f9205808813a3c40bff19abea84c8c6560332d70
+result-bytes: 9249
+result-lines: 231
 result-bom: no
 result-eol: lf
 ---
-@ -13,0 +13,14
+@ -13,0 +13,18
 +      <function name="XsEquip" funcname="fc_xsEquip">
 +        <param name="Goal" desc="" type="int"/>
++      </function>
++      <function name="XsSetOptions" funcname="fc_xsSetOptions">
++        <param name="Columns" desc="" type="int"/>
++        <param name="Buttons" desc="" type="int"/>
 +      </function>
 +      <function name="XsSetPlayer" funcname="fc_xsSetPlayer">
 +        <param name="Strength" desc="" type="int"/>
@@ -27,7 +31,7 @@ result-eol: lf
 +        <param name="Visibility" desc="" type="int"/>
 +        <param name="Noise" desc="" type="int"/>
 +      </function>
-@ -124,0 +138,4
+@ -124,0 +142,4
 +      <event name="OnXsEvent" fscommand="onXsEvent" desc="">
 +        <param name="Name" desc="" type="string"/>
 +        <param name="ClientId" desc="" type="int"/>

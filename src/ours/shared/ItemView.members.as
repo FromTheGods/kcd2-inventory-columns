@@ -11,10 +11,126 @@
    static var XS_PRICE_X = 1781;
    static var XS_LINES = [728,804,880,956,1032,1108,1184,1260,1360,1442,1524,1606,1716];
    static var XS_T_X = 392;
+   // The wide list with only some of the seven columns (see XsLayout): the chosen ones stand
+   // together at the right end of the seven-column band, and the name gets the room.
+   static var XS_BAND_END = 1260;
+   static var XS_CELL = 76;
+   static var XS_TAIL = [1260,1360,1442,1524,1606,1716];
+   static var XS_NAME_GAP = 333;
+   static var XS_NAME_MAX = 700;
+   static var XS_HOME = null;
+   // The player's choice of columns: bit i is set when column i (0 charisma ... 6 blunt) shows.
+   static var XS_MASK = 127;
    static var XS_T_NAME = 215;
    function XsNarrow()
    {
       return _root.g_Mode >= InvEnum.MODE_STORE;
+   }
+   static function XsColumnOn(i)
+   {
+      return (ItemView.XS_MASK >> i & 1) == 1;
+   }
+   // Whether the list may be sorted by this: always for the game's own sorts, and for one of the
+   // mod's (two per column from InventoryData.XS_SORT_FIRST) only while its column shows.
+   static function XsSortShown(sort)
+   {
+      if(sort < InventoryData.XS_SORT_FIRST || sort > InventoryData.XS_SORT_LAST)
+      {
+         return true;
+      }
+      return InventoryData.XsEnabled() && ItemView.XsColumnOn(Math.floor((sort - InventoryData.XS_SORT_FIRST) / 2));
+   }
+   // For "next sort" and "previous sort" (dir 1 or -1): steps past the sorts of columns that do
+   // not show. Past the last one it is the game's first sort, before the first its last.
+   static function XsSkip(sort, dir)
+   {
+      var n = 0;
+      while(!ItemView.XsSortShown(sort) && n < 20)
+      {
+         sort += dir;
+         n = n + 1;
+      }
+      if(sort > InventoryData.XS_SORT_LAST)
+      {
+         return InvEnum.SORT_NAME_ASC;
+      }
+      if(sort > InvEnum.SORT_PRICE_ASC && sort < InventoryData.XS_SORT_FIRST)
+      {
+         return InvEnum.SORT_PRICE_ASC;
+      }
+      return sort;
+   }
+   // Works out where the wide list's columns stand for a choice of columns: mask has bit i set
+   // when column i (0 charisma ... 6 blunt) shows. XS_X[i] is -1 for a column that does not.
+   // With all seven this gives the numbers the statics above start with.
+   static function XsLayout(mask)
+   {
+      var n = 0;
+      var i = 0;
+      while(i < ItemView.XS_COUNT)
+      {
+         if((mask >> i & 1) == 1)
+         {
+            n = n + 1;
+         }
+         i = i + 1;
+      }
+      var left = ItemView.XS_BAND_END - ItemView.XS_CELL * n;
+      var x = [];
+      var lines = [];
+      var k = 0;
+      i = 0;
+      while(i < ItemView.XS_COUNT)
+      {
+         if((mask >> i & 1) == 1)
+         {
+            lines.push(left + ItemView.XS_CELL * k);
+            x.push(left + ItemView.XS_CELL * k + ItemView.XS_CELL / 2);
+            k = k + 1;
+         }
+         else
+         {
+            x.push(-1);
+         }
+         i = i + 1;
+      }
+      i = 0;
+      while(i < ItemView.XS_TAIL.length)
+      {
+         lines.push(ItemView.XS_TAIL[i]);
+         i = i + 1;
+      }
+      var w = left - ItemView.XS_NAME_GAP;
+      if(w > ItemView.XS_NAME_MAX)
+      {
+         w = ItemView.XS_NAME_MAX;
+      }
+      ItemView.XS_X = x;
+      ItemView.XS_LINES = lines;
+      ItemView.XS_NAME_WIDTH = w;
+   }
+   // The game's own places for a row's six cells, noted from the first wide row before the mod
+   // moves any, so that a list with no columns chosen can be put back as the game had it.
+   function XsNoteHome(mc)
+   {
+      if(ItemView.XS_HOME == null)
+      {
+         ItemView.XS_HOME = [mc.outfitPresence._x,mc.amount._x,mc.stat._x,mc.health._x,mc.weight._x,mc.price._x];
+      }
+   }
+   function XsGoHome(mc)
+   {
+      var h = ItemView.XS_HOME;
+      if(h == null)
+      {
+         return undefined;
+      }
+      mc.outfitPresence._x = h[0];
+      mc.amount._x = h[1];
+      mc.stat._x = h[2];
+      mc.health._x = h[3];
+      mc.weight._x = h[4];
+      mc.price._x = h[5];
    }
    function XsColor(mc)
    {
@@ -57,6 +173,10 @@
       {
          _root.XsLines(false);
          this.XsHide(mc);
+         if(!this.XsNarrow())
+         {
+            this.XsGoHome(mc);
+         }
          return undefined;
       }
       if(this.XsNarrow())
@@ -65,6 +185,7 @@
          this.XsRowNarrow(mc,dataO);
          return undefined;
       }
+      this.XsNoteHome(mc);
       _root.XsLines(true);
       _root.XsNoteFormat(mc.stat.tField);
       _root.XsInitOutfits();
@@ -81,16 +202,26 @@
       while(i < ItemView.XS_COUNT)
       {
          f = mc["xs" + i];
-         if(f == undefined)
+         if(ItemView.XS_X[i] < 0)
          {
-            mc.stat.duplicateMovieClip("xs" + i,2000 + i);
-            f = mc["xs" + i];
+            if(f != undefined)
+            {
+               f._visible = false;
+            }
          }
-         f._x = ItemView.XS_X[i];
-         f._y = mc.stat._y;
-         f._visible = true;
-         v = dataO["X" + i];
-         TextExtension.setText(v == undefined || v <= -99990 ? "" : String(v),f.tField,color);
+         else
+         {
+            if(f == undefined)
+            {
+               mc.stat.duplicateMovieClip("xs" + i,2000 + i);
+               f = mc["xs" + i];
+            }
+            f._x = ItemView.XS_X[i];
+            f._y = mc.stat._y;
+            f._visible = true;
+            v = dataO["X" + i];
+            TextExtension.setText(v == undefined || v <= -99990 ? "" : String(v),f.tField,color);
+         }
          i = i + 1;
       }
    }

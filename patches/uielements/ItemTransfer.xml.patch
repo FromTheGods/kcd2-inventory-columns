@@ -1,0 +1,19 @@
+KCD2-LINE-PATCH 1
+# Kingdom Come: Deliverance II 1.5.6; scripts exported with FFDec 26.6.0.
+# Lines we add to (+) and take out of (-) one game file. Format and use: tools/scripts/apply_patches.py
+target: uielements/ItemTransfer.xml
+vanilla: uielements/ItemTransfer.xml
+vanilla-sha256: eb065db52bb41b91267e4a244012d766270d3cec763b6c436d27aaa63b6ff3f1
+vanilla-bytes: 8355
+vanilla-lines: 196
+result-sha256: 79e8e652b353f3f86b343a34e6c59e6dbe2fef1c1608aebc02c1258e9d32146e
+result-bytes: 8543
+result-lines: 200
+result-bom: no
+result-eol: crlf
+---
+@ -119,0 +119,4
++      <function name="XsSetOptions" funcname="fc_xsSetOptions">
++        <param name="Columns" desc="" type="int"/>
++        <param name="Buttons" desc="" type="int"/>
++      </function>
