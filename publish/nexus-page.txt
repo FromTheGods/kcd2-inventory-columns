@@ -85,7 +85,8 @@ To remove the mod, delete the folder. Saves are not touched.
 [size=4][b]Compatibility[/b][/size]
 [list]
 [*][b]Game version 1.5.6 only.[/b] After a game update the game switches the mod off by itself until a new version is posted. Nothing breaks; the inventory just looks normal again.
-[*]Conflicts with mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
+[*][b]Engine Tweaks:[/b] works together with [url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975]Engine Tweaks[/url] if you also install the optional file [b]Inventory Columns for Engine Tweaks[/b] from the Files tab (this applies to Steam Workshop subscribers too). Without it the game shows Engine Tweaks' lists, and this mod's columns and buttons are gone. Tested with Engine Tweaks 0.1.0 and its list screens; not yet with its KCSE plugin running.
+[*]Conflicts with other mods that change the inventory list, the chest/loot screen or the character panel (inventory overhauls, other column mods).
 [*]Fine with mods that only rename or re-sort items.
 [*]Tested on PC Game Pass and Steam. Not tested on Epic or GOG, or with a controller.
 [*]Manual install for now. Not yet tested with Vortex.
@@ -105,6 +106,7 @@ To remove the mod, delete the folder. Saves are not touched.
 [list]
 [*]Code written with Claude (Anthropic's AI assistant), directed and tested by me.
 [*]Screen files edited with JPEXS Free Flash Decompiler.
+[*][url=https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975]Engine Tweaks[/url] by tkhquang: the optional compatibility file is built on its two item list files, with permission.
 [*]Source and build notes: [url=https://github.com/FromTheGods/kcd2-inventory-columns]GitHub[/url]
 [/list]
 
@@ -123,6 +125,12 @@ Main file: InventoryColumns-0.13.0.zip, shown as "Inventory Columns and Auto Equ
 File description:
 For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
 "Allow mod manager download": off until the zip has been tried with Vortex.
+
+Optional file: InventoryColumns-0.13.0-for-EngineTweaks.zip (python -I build.py --engine-tweaks --dist), shown as
+"Inventory Columns for Engine Tweaks", version 0.13.0. Posted again with every new version of the main file.
+File description:
+Only if you also run Engine Tweaks. Needs Inventory Columns 0.13.0 (from here or the Steam Workshop) and Engine Tweaks. Unzip and put the inventory_columns_et folder in <game>\Mods. Do not rename it. Built on Engine Tweaks' item list files, with permission.
+"Allow mod manager download": off.
 
 
 ===== CHANGELOG =====

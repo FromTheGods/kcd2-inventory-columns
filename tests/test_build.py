@@ -152,6 +152,14 @@ class Packing(unittest.TestCase):
         self.assertIn(build.ET_MOD_ID, text)
         self.assertIn(build.GAME_VERSION, text)
 
+    def test_the_link_to_engine_tweaks_stays(self):
+        # its author's one condition for building on its files
+        link = "https://www.nexusmods.com/kingdomcomedeliverance2/mods/3975"
+        with open(os.path.join(ROOT, "dist-src", "README-EngineTweaks.txt"), encoding="utf-8") as f:
+            self.assertIn(link, f.read())
+        with open(os.path.join(ROOT, "publish", "nexus-page.txt"), encoding="utf-8") as f:
+            self.assertGreaterEqual(f.read().count(f"[url={link}]Engine Tweaks[/url]"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
