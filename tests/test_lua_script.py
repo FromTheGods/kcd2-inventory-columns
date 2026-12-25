@@ -540,18 +540,17 @@ class Script(unittest.TestCase):
 
     def test_the_kept_file_holds_what_its_shape_file_says(self):
         # the game writes only what the shape file names; build.py packs it where the script looks
-        with open(os.path.join(ROOT, "src", "lua", "inventory_columns_settings.xml"), encoding="utf-8") as f:
-            shape = f.read()
+        spec = importlib.util.spec_from_file_location("build_script", os.path.join(ROOT, "build.py"))
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        shape = build.SETTINGS_SHAPE
         self.assertEqual(re.findall(r'<Property name="(\w+)" type="(\w+)"/>', shape),
                          [("columns", "int"), ("buttons", "int")])
         self.assertRegex(shape, r'^<Definition root="Settings">')
         with open(SCRIPT, encoding="utf-8") as f:
             source = f.read()
         self.assertIn("{ columns = settings.columns, buttons = settings.buttons }", source)
-        spec = importlib.util.spec_from_file_location("build_script", os.path.join(ROOT, "build.py"))
-        build = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(build)
-        self.assertEqual(build.EXTRA_FILES["lua/inventory_columns_settings.xml"], self.SHAPE)
+        self.assertEqual(build.SETTINGS_SHAPE_PATH, self.SHAPE)
         self.assertIn(f'local STORE_SHAPE = "{self.SHAPE}"', source)
         self.assertIn(f'local STORE_FILE = "{self.KEPT}"', source)
 

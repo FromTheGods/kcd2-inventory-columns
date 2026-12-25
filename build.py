@@ -57,11 +57,16 @@ EXTRA_FILES = {
     # which runs after the UI exists. The file name must be the modid. Do NOT put it in
     # Scripts/Startup: registering a UI element listener that early crashes the game at launch.
     "lua/inventory_columns.lua": f"Scripts/mods/{MOD_ID}.lua",
-    # what the script's kept settings hold: the game's call that writes them to a file, and the
-    # one that reads them back, want this beside the table. The script names this path
-    # (STORE_SHAPE), and the names in it are the ones the script saves.
-    "lua/inventory_columns_settings.xml": f"Scripts/mods/{MOD_ID}_settings.xml",
 }
+# What the script's kept settings hold. The game's call that writes a table to a file, and the
+# one that reads it back, want a file like this beside the table. It is written into the main
+# mod's pak from here, byte for byte as it was tried in the game. The script names the path
+# (STORE_SHAPE), and the names in it are the ones the script saves.
+SETTINGS_SHAPE_PATH = f"Scripts/mods/{MOD_ID}_settings.xml"
+SETTINGS_SHAPE = ('<Definition root="Settings">\n'
+                  '\t<Property name="columns" type="int"/>\n'
+                  '\t<Property name="buttons" type="int"/>\n'
+                  '</Definition>\n')
 MANIFEST_SHAPE = """<?xml version="1.0" encoding="utf-8"?>
 <kcd_mod>
   <info>
@@ -256,6 +261,8 @@ def pack(mod, built, et=False):
                 z.writestr(dest, text.replace(VERSION_MARK, VERSION))
             else:
                 z.write(path, dest)
+        if not et:
+            z.writestr(SETTINGS_SHAPE_PATH, SETTINGS_SHAPE)
     if not et:
         # the mod's own text (hover text for the auto equip controls). The game falls back to the
         # English pak for players on another language. File name must be <anything>_<modid>.xml.

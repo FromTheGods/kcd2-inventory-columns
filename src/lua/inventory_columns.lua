@@ -87,7 +87,7 @@ local settings = { columns = ALL_COLUMNS, buttons = 1 }
 -- Where the settings are kept between runs of the game. The game's scripts cannot write a file
 -- of their own, but the game has one call that writes a table as a small XML file and one that
 -- reads it back; both want a second file that says what the table holds. That one is in the
--- mod's pak (build.py puts it there). %USER% is the game's folder for the player, the one with
+-- mod's pak (build.py writes it there). %USER% is the game's folder for the player, the one with
 -- the saves: Saved Games\kingdomcome2 on Windows. (Seen in game 1.5.6, 2026-12-25: the file is
 -- written at once, a file that is not there reads as nil, and neither writes a line to the log.)
 local STORE_SHAPE = "Scripts/mods/inventory_columns_settings.xml"

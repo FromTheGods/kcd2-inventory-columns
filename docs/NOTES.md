@@ -739,7 +739,7 @@ the scripts have no call that reads or writes it.
    for the `%USER%` file even when it is there.
 
 So the mod keeps its two numbers in `%USER%/inventory_columns.xml`, shaped by
-`Scripts/mods/inventory_columns_settings.xml` in its pak (`src/lua/`, packed by `build.py`).
+`Scripts/mods/inventory_columns_settings.xml` in its pak (`SETTINGS_SHAPE` in `build.py`).
 One file for the whole game, not one per save, and the Workshop copy and a manual copy share it.
 
 **The rules in the script.**
