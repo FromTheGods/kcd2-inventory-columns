@@ -79,5 +79,79 @@ class EngineTweaksBuild(unittest.TestCase):
             self.assertEqual(build.base_dir(name, True), other if name in build.ET_SCREENS else game)
 
 
+class Packing(unittest.TestCase):
+    """What goes into the main mod and into the Engine Tweaks add-on (no FFDec needed)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = tmp.name
+        self.built = {}
+        for name in build.SCREENS:
+            path = os.path.join(self.out, name + ".gfx")
+            with open(path, "wb") as f:
+                f.write(b"CFX " + name.encode())
+            self.built[name] = path
+        # the files the main mod ships beside its screens: made up here, since a checkout
+        # without the game's files has no src/uielements
+        self.addCleanup(setattr, build, "ROOT", build.ROOT)
+        build.ROOT = os.path.join(self.out, "root")
+        for src in list(build.EXTRA_FILES) + [f"localization/text__{build.MOD_ID}.xml"]:
+            path = os.path.join(build.ROOT, "src", *src.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(f'version = "{build.VERSION_MARK}"\n' if src.endswith(".lua") else "made up\n")
+
+    def packed(self, et):
+        names = build.ET_SCREENS if et else build.SCREENS
+        mod = os.path.join(self.out, "mod")
+        pak = build.pack(mod, {n: self.built[n] for n in names}, et)
+        with build.zipfile.ZipFile(pak) as z:
+            inside = {n: z.read(n) for n in z.namelist()}
+        files = sorted(os.path.relpath(os.path.join(d, n), mod).replace(os.sep, "/")
+                       for d, _dirs, ns in os.walk(mod) for n in ns)
+        with open(os.path.join(mod, "mod.manifest"), encoding="utf-8") as f:
+            return inside, files, f.read()
+
+    def test_the_add_on_holds_the_two_screens_and_nothing_else(self):
+        inside, files, manifest = self.packed(True)
+        self.assertEqual(inside, {"Libs/UI/ApseInventoryList.gfx": b"CFX ApseInventoryList",
+                                  "Libs/UI/ItemTransfer.gfx": b"CFX ItemTransfer"})
+        self.assertEqual(files, ["Data/inventory_columns_et.pak", "mod.manifest"])
+        self.assertIn("<modid>inventory_columns_et</modid>", manifest)
+        self.assertIn(f"<version>{build.VERSION}</version>", manifest)
+        self.assertIn(f"<kcd_version>{build.GAME_VERSION}*</kcd_version>", manifest)
+
+    def test_the_main_mod_is_whole_and_says_its_own_version(self):
+        inside, files, manifest = self.packed(False)
+        self.assertEqual({n for n in inside if n.endswith(".gfx")},
+                         {f"Libs/UI/{name}.gfx" for name in build.SCREENS})
+        self.assertEqual(set(inside) - {f"Libs/UI/{name}.gfx" for name in build.SCREENS},
+                         set(build.EXTRA_FILES.values()))
+        lua = inside["Scripts/mods/inventory_columns.lua"].decode("utf-8")
+        self.assertNotIn(build.VERSION_MARK, lua)
+        self.assertIn(f'"{build.VERSION}"', lua)
+        self.assertEqual(files, ["Data/inventory_columns.pak", "Localization/English_xml.pak", "mod.manifest"])
+        self.assertIn("<modid>inventory_columns</modid>", manifest)
+
+    def test_a_build_handed_the_wrong_screens_is_refused(self):
+        with self.assertRaises(AssertionError):
+            build.pack(os.path.join(self.out, "mod"), self.built, True)
+        with self.assertRaises(AssertionError):
+            build.pack(os.path.join(self.out, "mod"), {n: self.built[n] for n in build.ET_SCREENS}, False)
+
+    def test_the_add_on_is_opened_after_both_other_mods(self):
+        # the game uses the mod opened last; in its Mods folder that went by folder name
+        order = sorted(["engine_tweaks", build.MOD_ID, build.ET_MOD_ID])
+        self.assertEqual(order[-1], build.ET_MOD_ID)
+        self.assertEqual(set(build.ET_BEATS), {"engine_tweaks", build.MOD_ID})
+
+    def test_the_add_on_has_its_own_readme(self):
+        with open(os.path.join(ROOT, "dist-src", "README-EngineTweaks.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn(build.ET_MOD_ID, text)
+        self.assertIn(build.GAME_VERSION, text)
+
+
 if __name__ == "__main__":
     unittest.main()
