@@ -503,6 +503,10 @@ function fc_xsSetPlayer(strength, agility)
    g_XsStrength = Number(strength);
    g_XsAgility = Number(agility);
 }
+function fc_xsSetOptions(columns, buttons)
+{
+   XsApplyOptions(Number(columns),Number(buttons));
+}
 function fc_xsEquip(goal)
 {
    if(Number(goal) == 9)
@@ -548,6 +552,12 @@ function XsAskPlayer()
    // notes in the log which screen is up.
    g_XsScreen = XsScreenName();
    flash.external.ExternalInterface.call("onXsEvent","player:" + g_XsScreen,0);
+}
+function XsAskOptions()
+{
+   // The game is filling this list, as it does on every screen that shows it (a trader screen
+   // fills two). The script answers this list with the player's settings: XsSetOptions.
+   flash.external.ExternalInterface.call("onXsEvent","options",0);
 }
 function XsNoteIdle()
 {

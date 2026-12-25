@@ -329,20 +329,93 @@ function XsShowActions()
    var _loc1_ = 0;
    while(_loc1_ < 4)
    {
-      g_Content.sortContainer["xsAct" + _loc1_]._visible = g_Mode == InvEnum.MODE_PLAYER;
+      g_Content.sortContainer["xsAct" + _loc1_]._visible = g_Mode == InvEnum.MODE_PLAYER && g_XsButtons != false;
       _loc1_ = _loc1_ + 1;
    }
    var _loc2_ = g_Mode == InvEnum.MODE_PLAYER;
-   g_Content.bottomContainer.xsPick0._visible = _loc2_;
-   g_Content.bottomContainer.xsPick1._visible = _loc2_;
-   g_Content.bottomContainer.xsPick2._visible = _loc2_;
-   g_Content.bottomContainer.xsAll._visible = _loc2_;
+   var _loc3_ = _loc2_ && g_XsButtons != false;
+   g_Content.bottomContainer.xsPick0._visible = _loc3_;
+   g_Content.bottomContainer.xsPick1._visible = _loc3_;
+   g_Content.bottomContainer.xsPick2._visible = _loc3_;
+   g_Content.bottomContainer.xsAll._visible = _loc3_;
    g_Content.bottomContainer.xsStatus._visible = _loc2_;
+}
+// Puts the header buttons where the columns are: the game's six at the mod's places or, with no
+// column chosen, back where the game had them; the mod's seven shown or hidden to match.
+function XsPlaceHeaders()
+{
+   var _loc3_ = g_Content.sortContainer;
+   if(g_XsSortHome == undefined)
+   {
+      return undefined;
+   }
+   var _loc4_ = ItemView.XS_MASK > 0;
+   var _loc5_ = [ItemView.XS_EQUIP_X,ItemView.XS_AMOUNT_X,ItemView.XS_STAT_X,ItemView.XS_HEALTH_X,ItemView.XS_WEIGHT_X,ItemView.XS_PRICE_X];
+   var _loc1_ = 0;
+   while(_loc1_ < 6)
+   {
+      _loc3_["sort" + (_loc1_ + 1)]._x = !_loc4_ ? g_XsSortHome[_loc1_] : _loc5_[_loc1_];
+      _loc1_ = _loc1_ + 1;
+   }
+   var _loc2_;
+   _loc1_ = 0;
+   while(_loc1_ < 7)
+   {
+      _loc2_ = _loc3_["sort" + (8 + _loc1_)];
+      _loc2_._visible = ItemView.XS_X[_loc1_] > 0;
+      if(_loc2_._visible)
+      {
+         _loc2_._x = ItemView.XS_X[_loc1_];
+      }
+      _loc1_ = _loc1_ + 1;
+   }
+}
+// The player's choice, from the script (see fc_xsSetOptions in job.as): which of the seven
+// columns show (mask, bit i for column i) and whether the mod's buttons do. Called every time
+// the list becomes active; does nothing when the choice is the one already showing.
+function XsApplyOptions(mask, buttons)
+{
+   if(isNaN(mask) || mask < 0 || mask > 127)
+   {
+      mask = 127;
+   }
+   var _loc2_ = buttons != 0;
+   if(g_XsButtons !== _loc2_)
+   {
+      g_XsButtons = _loc2_;
+      XsShowActions();
+   }
+   if(ItemView.XS_MASK == mask)
+   {
+      return undefined;
+   }
+   ItemView.XS_MASK = mask;
+   ItemView.XsLayout(mask);
+   XsPlaceHeaders();
+   g_XsLinesWide = undefined;
+   if(g_Data == undefined)
+   {
+      return undefined;
+   }
+   if(!ItemView.XsSortShown(g_Data.CurrentSort))
+   {
+      g_Data.SetSort(InvEnum.SORT_NAME_ASC,false,UpdateSortButtons);
+   }
+   else
+   {
+      g_Data.DataChanged();
+   }
 }
 function XsLines(wide)
 {
    if(g_XsLinesWide === wide)
    {
+      return undefined;
+   }
+   if(!wide && g_XsLineClips == undefined)
+   {
+      // the game's lines have not been touched: nothing to put back
+      g_XsLinesWide = wide;
       return undefined;
    }
    var box = g_Content.parentList.inside;
@@ -402,7 +475,7 @@ function XsLines(wide)
       }
       first = g_XsLineClips[0];
       i = 0;
-      while(first != undefined && g_XsLineClips.length < ItemView.XS_LINES.length && i < 20)
+      while(first != undefined && g_XsLineClips.length < ItemView.XS_COUNT + ItemView.XS_TAIL.length && i < 20)
       {
          first.duplicateMovieClip("xsLine" + i,3000 + i);
          c = box["xsLine" + i];
@@ -447,12 +520,7 @@ function XsInitHeaders()
    g_XsIcons = ["character_charisma","character_conspicuousness","character_visibility","character_noise"];
    g_XsTips = ["ui_charisma","ui_conspicuousness","ui_visibility","ui_noise","ui_armor_stab","ui_armor_slash","ui_armor_blunt"];
    var _loc5_ = g_Content.sortContainer;
-   _loc5_.sort1._x = ItemView.XS_EQUIP_X;
-   _loc5_.sort2._x = ItemView.XS_AMOUNT_X;
-   _loc5_.sort3._x = ItemView.XS_STAT_X;
-   _loc5_.sort4._x = ItemView.XS_HEALTH_X;
-   _loc5_.sort5._x = ItemView.XS_WEIGHT_X;
-   _loc5_.sort6._x = ItemView.XS_PRICE_X;
+   g_XsSortHome = [_loc5_.sort1._x,_loc5_.sort2._x,_loc5_.sort3._x,_loc5_.sort4._x,_loc5_.sort5._x,_loc5_.sort6._x];
    var _loc3_ = 0;
    var _loc2_;
    while(_loc3_ < 7)
@@ -504,4 +572,5 @@ function XsInitHeaders()
       };
       _loc3_ = _loc3_ + 1;
    }
+   XsPlaceHeaders();
 }

@@ -1,6 +1,12 @@
-INVENTORY COLUMNS  (version 0.12.0)
+INVENTORY COLUMNS  (version 0.13.0)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.13.0
+  - You can choose which of the seven columns show. With fewer columns the item
+    names get more room.
+  - You can hide the mod's buttons and use only the keys (F6 to F10).
+  - Both are optional. Change nothing and the mod looks as it did. See "SETTINGS" below.
 
 NEW IN 0.12.0
   - Nothing new to see in the game. This version is about finding the cause of crashes.
@@ -76,6 +82,35 @@ WHAT IT DOES
 
   The keys only work while the inventory is open.
 
+SETTINGS  (optional)
+  Out of the box all seven columns and all the buttons show.
+
+  To try a setting, in the game press the ~ key (left of the 1 key) to open the
+  console, type one of these lines and press Enter. Press ~ again to close it.
+  The list changes at once.
+
+      xs_columns charisma noise    show only the columns you name. The names are:
+                                   charisma conspicuousness visibility noise stab slash blunt
+      xs_columns none              show none of the new columns
+      xs_columns all               show all seven again
+      xs_buttons off               hide the mod's buttons. F6 to F10 still work.
+      xs_buttons on                show the buttons again
+
+  Keys only, with the list as the game made it:  xs_columns none  then  xs_buttons off
+
+  A setting typed this way lasts until you close the game. To keep it:
+  1. Open Notepad.
+  2. Type the lines you want, one on each line. For example:
+         xs_columns charisma noise stab
+         xs_buttons off
+  3. Click File, Save as. Set "Save as type" to "All files" (or Notepad adds .txt to
+     the name). Name it  inventory_columns.cfg  and save it in the game's folder, the
+     one that holds kcd.log (Steam: right-click the game, Manage, Browse local files).
+  The game reads the file every time it starts. Delete the file to get everything back.
+
+  On chest and loot screens the one new column steps through the columns you chose.
+  A column you hide cannot be sorted by; a list sorted by it goes back to sorting by name.
+
 INSTALL
   Unzip. You get a folder named  inventory_columns  . Put that folder here:
 
@@ -126,3 +161,5 @@ GOOD TO KNOW
   - A few numbers can be off by one compared with the item panel.
   - Belts and pouches show no numbers. The top quality tier uses an estimate.
   - Trader screens and the chest/loot column are built but had little testing.
+  - The settings were tested on the Steam copy. On PC Game Pass they are not tested
+    yet; the game's folder there is  C:\XboxGames\Kingdom Come- Deliverance II\Content  .

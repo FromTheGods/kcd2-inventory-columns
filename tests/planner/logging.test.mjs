@@ -94,8 +94,8 @@ test('a dump line reads the same with the clock time the script now writes in fr
 test('the script answers the messages the screen sends', () => {
   const job = readFileSync(path.join(root, 'src', 'ours', 'list', 'job.as'), 'utf8');
   const sent = [...job.matchAll(/ExternalInterface\.call\("onXsEvent","([a-z]+)/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(sent)].sort(), ['idle', 'log', 'outfitnext', 'player', 'stats']);
-  for (const word of ['"player:"', '"idle:"', '"outfitnext"', '"log:"', '"stats:"']) {
+  assert.deepEqual([...new Set(sent)].sort(), ['idle', 'log', 'options', 'outfitnext', 'player', 'stats']);
+  for (const word of ['"player:"', '"idle:"', '"options"', '"outfitnext"', '"log:"', '"stats:"']) {
     assert.ok(lua.includes(`== ${word}`), `inventory_columns.lua has no branch for ${word}`);
   }
 });

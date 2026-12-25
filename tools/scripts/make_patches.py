@@ -45,6 +45,7 @@ MAPPING = {
     "shared/scripts/__Packages/ItemView.as": "as/ApseInventoryList/scripts/__Packages/ItemView.as",
     "uielements/ApseCharacter.xml": "uielements/ApseCharacter.xml",
     "uielements/ApseInventoryList.xml": "uielements/ApseInventoryList.xml",
+    "uielements/ItemTransfer.xml": "uielements/ItemTransfer.xml",
 }
 # Other vanilla copies of the same class. Only reported (same bytes or not, and which copy the
 # src file is closer to); the patch is always made against the copy named in MAPPING.

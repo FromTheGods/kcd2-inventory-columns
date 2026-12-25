@@ -8,6 +8,10 @@
 --      equip planned and did, which of the mod's screens is open, and any error of its own that
 --      it caught. After a crash those lines say what the mod was doing, and when.
 --      tools/scripts/crash_report.py reads them.
+--   4. Keeps the player's settings: which of the seven columns show (xs_columns) and whether the
+--      mod's buttons do (xs_buttons). They are console commands; at start the script has the game
+--      run the file inventory_columns.cfg from the game's folder, where a player writes them to
+--      keep them. Each list asks for the settings when the game fills it ("options").
 -- The game loads this file as the mod's init script, after the UI exists.
 
 InventoryColumns = InventoryColumns or {}
@@ -71,6 +75,98 @@ local function note(name, id, isOpen)
     end
 end
 
+-- The settings. Column i of the list is bit i of the number the screens are sent.
+local COLUMNS = { "charisma", "conspicuousness", "visibility", "noise", "stab", "slash", "blunt" }
+local ALL_COLUMNS = 127
+local SETTINGS_FILE = "inventory_columns.cfg"
+local settings = { columns = ALL_COLUMNS, buttons = 1 }
+
+local function columnNames(mask)
+    if mask == ALL_COLUMNS then
+        return "all"
+    end
+    local out = {}
+    for i, name in ipairs(COLUMNS) do
+        if math.floor(mask / 2 ^ (i - 1)) % 2 == 1 then
+            out[#out + 1] = name
+        end
+    end
+    return #out > 0 and table.concat(out, " ") or "none"
+end
+
+-- Tells one screen the settings. A screen that is not up, or a game file of another mod in its
+-- place that has no such function, is not an error worth a line: the settings go out again the
+-- next time the screen opens.
+local function sendSettings(elementName, instanceId)
+    pcall(function()
+        UIAction.CallFunction(elementName, instanceId, "XsSetOptions", settings.columns, settings.buttons)
+    end)
+end
+
+local function sendSettingsToAll()
+    sendSettings("ApseInventoryList", -1)
+    sendSettings("ItemTransfer", -1)
+end
+
+-- "xs_columns charisma noise", "xs_columns all", "xs_columns none". With nothing after it, says
+-- what is set. A word it does not know changes nothing.
+local function setColumns(text)
+    text = string.lower(tostring(text or ""))
+    local mask, words = 0, 0
+    for word in string.gmatch(text, "[%a_]+") do
+        words = words + 1
+        if word == "all" then
+            mask = ALL_COLUMNS
+        elseif word ~= "none" then
+            local bit = nil
+            for i, name in ipairs(COLUMNS) do
+                if name == word then
+                    bit = 2 ^ (i - 1)
+                end
+            end
+            if not bit then
+                log("columns: \"" .. word .. "\" is not one of: all none " .. table.concat(COLUMNS, " ") .. ". Nothing changed.")
+                return
+            end
+            if math.floor(mask / bit) % 2 == 0 then
+                mask = mask + bit
+            end
+        end
+    end
+    if words > 0 then
+        settings.columns = mask
+        sendSettingsToAll()
+    end
+    log("columns: " .. columnNames(settings.columns))
+end
+
+-- "xs_buttons on" or "xs_buttons off": the auto equip buttons and outfit pickers in the inventory.
+-- The keys work either way.
+local function setButtons(text)
+    text = string.lower(tostring(text or ""))
+    local word = string.match(text, "[%w_]+")
+    if word == "on" or word == "1" then
+        settings.buttons = 1
+    elseif word == "off" or word == "0" then
+        settings.buttons = 0
+    elseif word then
+        log("buttons: \"" .. word .. "\" is not on or off. Nothing changed.")
+        return
+    end
+    if word then
+        sendSettingsToAll()
+    end
+    log("buttons: " .. (settings.buttons == 1 and "on" or "off"))
+end
+
+function InventoryColumns.SetColumns(text)
+    guard("SetColumns", setColumns, text)
+end
+
+function InventoryColumns.SetButtons(text)
+    guard("SetButtons", setButtons, text)
+end
+
 local function stat(names)
     for _, name in ipairs(names) do
         local ok, value = pcall(function() return player.soul:GetStatLevel(name) end)
@@ -90,7 +186,12 @@ local function onListEvent(elementName, instanceId, args)
         -- the list became active; what follows the colon is which screen it is showing
         local name = string.sub(msg, 8)
         note(name ~= "" and name or "inventory", instanceId, true)
+        sendSettings(elementName, instanceId)
         UIAction.CallFunction(elementName, instanceId, "XsSetPlayer", stat({ "strength", "str" }), stat({ "agility", "agi" }))
+    elseif msg == "options" then
+        -- the game is filling this list: every list asks for itself, so the two lists of a
+        -- trader screen both have the settings before either is the active one
+        sendSettings(elementName, instanceId)
     elseif string.sub(msg, 1, 5) == "idle:" then
         note(string.sub(msg, 6), instanceId, false)
     elseif msg == "outfitnext" then
@@ -132,6 +233,7 @@ function InventoryColumns:OnXsTransferEvent(elementName, instanceId, eventName, 
     guard("OnXsTransferEvent", function()
         if eventName == "OnOpened" then
             note("chest", instanceId, true)
+            sendSettings(elementName, instanceId)
         elseif eventName == "OnClosed" then
             note("chest", instanceId, false)
         end
@@ -188,6 +290,23 @@ function InventoryColumns:Init()
         System.AddCCommand("xs_dump", "InventoryColumns.Equip(200)", "Inventory Columns: write the gear list to the log")
     end)
     log("loaded " .. VERSION .. (clock() and "" or " (no clock: these lines carry no time)"))
+    -- The settings. The game puts what was typed after the command, in quotes, where %line
+    -- stands (seen in game 1.5.6, 2026-12-24), so the function gets it as one text.
+    local set = pcall(function()
+        System.AddCCommand("xs_columns", "InventoryColumns.SetColumns(%line)", "Inventory Columns: which columns show (all, none, or names)")
+        System.AddCCommand("xs_buttons", "InventoryColumns.SetButtons(%line)", "Inventory Columns: the auto equip buttons, on or off")
+    end)
+    if not set then
+        log("ERROR in Init: the settings commands were not set up")
+        return
+    end
+    -- The player's own settings: the game runs the file's lines as console commands. No file is
+    -- the usual case and writes nothing. (The game's scripts cannot read a loose file themselves;
+    -- "exec" can, from the game's folder: seen in game 1.5.6, 2026-12-24.)
+    pcall(function() System.ExecuteCommand("exec " .. SETTINGS_FILE) end)
+    if settings.columns ~= ALL_COLUMNS or settings.buttons ~= 1 then
+        log("settings: columns " .. columnNames(settings.columns) .. ", buttons " .. (settings.buttons == 1 and "on" or "off"))
+    end
 end
 
 InventoryColumns:Init()

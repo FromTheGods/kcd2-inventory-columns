@@ -6,9 +6,9 @@ vanilla: as/ApseInventoryList/scripts/frame_1/DoAction.as
 vanilla-sha256: ecdbf1803442f0331b5457eb69b4372550486064808a4e45472620370a3ed1bf
 vanilla-bytes: 26141
 vanilla-lines: 688
-result-sha256: 237d1cdab4424b788d2bfb8508c0760fbd15360b01430c73c0d0a3d2d1c9361b
-result-bytes: 25755
-result-lines: 700
+result-sha256: 1b6edeb10a640ef640979e9b833ede5dbbe9355c82e251cfc3fbda12a5bcda6d
+result-bytes: 25774
+result-lines: 701
 result-bom: no
 result-eol: lf
 ---
@@ -16,20 +16,22 @@ result-eol: lf
 +   XsAskPlayer();
 @ -11,0 +12,1
 +   XsNoteIdle();
-@ -207,0 +209,1
+@ -97,0 +99,1
++   XsAskOptions();
+@ -207,0 +210,1
 +   g_XsClientId = clientId;
-@ -245,0 +248,1
+@ -245,0 +249,1
 +   XsShowActions();
-@ -351,0 +355,4
+@ -351,0 +356,4
 +/*XS_OURS:list/planner.as*/
 +/*XS_OURS:list/job.as*/
 +/*XS_OURS:list/dump.as*/
 +/*XS_OURS:list/chrome.as*/
-@ -356,0 +364,1
+@ -356,0 +365,1
 +      XsSetHeaderState(oldSort,false);
-@ -359,0 +368,1
+@ -359,0 +369,1
 +   XsSetHeaderState(newSort,true);
-@ -395,0 +405,1
+@ -395,0 +406,1
 +   XsInitHeaders();
-@ -620,0 +631,1
+@ -620,0 +632,1
 +   XsPlaceOutfits();
