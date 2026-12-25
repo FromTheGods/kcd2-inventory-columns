@@ -410,7 +410,7 @@ def check_patches(root, tracked):
                             "the build puts a file in once")
     for name in sorted(ours - set(asked)):
         problems.append(f"{OURS}{show(name)}: no patch adds a marker line for it, so it is never built in")
-    for target in sorted(set(mp.MAPPING) - seen):
+    for target in sorted(set(mp.MAPPING) - seen - set(mp.NOT_YET)):
         problems.append(f"patches/{target}.patch is missing or unreadable (MAPPING in make_patches.py lists it)")
     if game_lines > MAX_GAME_LINES or game_bytes > MAX_GAME_BYTES:
         problems.append(f"the patches carry {game_lines} lines ({game_bytes} bytes) of the game's own text; the "
