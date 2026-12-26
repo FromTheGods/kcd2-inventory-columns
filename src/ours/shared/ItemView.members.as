@@ -169,6 +169,14 @@
    }
    function XsRow(mc, dataO)
    {
+      if(!this.XsNarrow())
+      {
+         // The list's font, and the bottom bar that is made with it (outfit pickers, status
+         // line). The Columns panel needs the font too, so this does not wait for a column to
+         // show: with none chosen, F11 could not open the panel again (seen in game, 0.14.0).
+         _root.XsNoteFormat(mc.stat.tField);
+         _root.XsInitOutfits();
+      }
       if(!InventoryData.XsEnabled())
       {
          _root.XsLines(false);
@@ -187,8 +195,6 @@
       }
       this.XsNoteHome(mc);
       _root.XsLines(true);
-      _root.XsNoteFormat(mc.stat.tField);
-      _root.XsInitOutfits();
       mc.outfitPresence._x = ItemView.XS_EQUIP_X;
       mc.amount._x = ItemView.XS_AMOUNT_X;
       mc.stat._x = ItemView.XS_STAT_X;
