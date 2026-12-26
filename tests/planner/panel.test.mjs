@@ -214,6 +214,56 @@ test('the script\'s answer to a click, the same choice back, changes nothing mor
   assert.deepEqual(data.asked, [['redraw']]);
 });
 
+/** A row clip as the game makes it, as far as a row with no column of ours is touched. */
+function gameRow() {
+  const cell = (x) => ({ _x: x, _y: 12, tField: new Field() });
+  return { outfitPresence: cell(1000), amount: cell(1141), stat: cell(1282), health: cell(1423), weight: cell(1564), price: cell(1705) };
+}
+
+/**
+ * The kept choice as the screen holds it before it has drawn a row. (The screen is told through
+ * XsApplyOptions; Flash ignores its writes to the bottom bar's pieces, which are not made yet,
+ * where JavaScript stops on them.)
+ */
+function keptChoice(g, mask, buttons) {
+  g.ItemView.XS_MASK = mask;
+  g.ItemView.XsLayout(mask);
+  g.g_XsButtons = buttons !== 0;
+}
+
+/** The game draws its first row. (The status line is made first: Flash ignores a write to it before that.) */
+function firstRow(g) {
+  const makeBar = g.XsInitOutfits;
+  g.XsInitOutfits = () => { g.XsSay(''); makeBar(); };
+  new g.ItemView().XsRow(gameRow(), {});
+  g.XsInitOutfits = makeBar;
+}
+
+// Seen in game, build 0.14.0 (2026-12-25): with all eight ticks off, F11 did nothing once the
+// inventory had been shut and opened again. The font was only noted from a row with a column of
+// ours in it, and no row had one.
+test('with nothing ticked from the start the panel still opens: a row without our columns gives the font', () => {
+  const { g, open, ticks, status } = inventory({ rowSeen: false });
+  keptChoice(g, 0, 0);
+  firstRow(g);
+  g.fc_xsPanel();
+  assert.equal(open(), true);
+  assert.deepEqual(ticks(), [false, false, false, false, false, false, false, false]);
+  g.XsPanelPress(BUTTONS_ROW);
+  assert.deepEqual(ticks(), [false, false, false, false, false, false, false, true]);
+  g.XsPanelPress(BUTTONS_ROW);
+  assert.equal(status(), 'Buttons hidden. F11 opens this.');
+});
+
+test('with no column but the buttons on, the outfit pickers and "Set all 3" are there from the first row', () => {
+  const { g } = inventory({ rowSeen: false });
+  keptChoice(g, 0, 1);
+  const bar = g.g_Content.bottomContainer;
+  assert.equal(bar.xsAll, undefined);
+  firstRow(g);
+  assert.equal(bar.xsPick0._visible && bar.xsPick1._visible && bar.xsPick2._visible && bar.xsAll._visible, true);
+});
+
 test('before the list has drawn a row there is no font for the labels: no panel, and no error', () => {
   const { g, panel } = inventory({ rowSeen: false });
   g.XsPanelToggle();

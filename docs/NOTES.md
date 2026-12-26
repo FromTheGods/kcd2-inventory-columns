@@ -789,9 +789,28 @@ and the add-on built from this code: `settings: columns charisma stab slash blun
 in the log and the inventory opening that way; F11 with the buttons hidden; everything ticked
 back on; the button shutting the panel. No error line in `kcd.log` in either run.
 
-**Not seen.** A click in the panel while auto equip runs (tests only). The Game Pass copy:
-where `%USER%` is there, and whether the file is written, is not tried. A controller: the
-panel is mouse only (F11 opens it, a click ticks).
+**A trap, found in the author's own play (2026-12-25, evening).** With all eight ticks off,
+F11 did nothing once the inventory had been shut and opened again: no panel, no way back
+short of typing `xs_columns all` in the console. Cause: the panel's labels (and the outfit
+pickers, and the status line) are made with the list's font, and `XsRow` in
+`ItemView.members.as` noted that font only from a row with a column of ours in it. With no
+column chosen no row has one. The panel made earlier in that play did not help: it was gone
+when the inventory was opened again. Fix: `XsRow` notes the font, and makes the bottom bar,
+from every wide row before it looks at the choice. So with no column and the buttons on, the
+outfit pickers and "Set all 3" now show too (in 0.13.0 they did not, when the game started
+with `xs_columns none`). Two tests in `tests/planner/panel.test.mjs` fail without it. The
+tests had missed it because their helper noted the font by hand.
+
+**Seen in the author's play, same evening (he started the game; Engine Tweaks' screens, the
+add-on, and Engine Tweaks' KCSE plugin running).** Every column ticked off one by one and the
+buttons off and on; "Set all 3" three times; a chest; a trader for two minutes (`open trader`,
+`closed trader`); no error line in `kcd.log`. Then, with the panel open, F10 and a click on a
+row at once: the status line said "Busy. Try again after auto equip.", the tick stayed, and
+the run ended "All three outfits set".
+
+**Not seen.** The trader screen by the one who wrote the code (the log only). The Game Pass
+copy: where `%USER%` is there, and whether the file is written, is not tried. A controller:
+the panel is mouse only (F11 opens it, a click ticks).
 
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
