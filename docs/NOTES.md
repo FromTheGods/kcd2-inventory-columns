@@ -808,6 +808,16 @@ buttons off and on; "Set all 3" three times; a chest; a trader for two minutes (
 row at once: the status line said "Busy. Try again after auto equip.", the tick stayed, and
 the run ended "All three outfits set".
 
+**The fix seen in game (2026-12-26, a start of my own without the loader, Engine Tweaks'
+screens and the add-on).** The kept file said no column and no button; the log's first line
+was `settings: columns none, buttons off`. F11 opened the panel with eight empty boxes, on
+the first opening of the inventory and again after closing and opening it. A tick on Charisma
+and on the buttons brought the column, the outfit pickers and "Set all 3" at once. The chest
+showed its one column and the three-bar button. No error line.
+
+**Released 2026-12-26**, the build from `3572445`: Steam Workshop (files, description, change
+note) and Nexus (main file, the Engine Tweaks file, page text), both 0.14.0.
+
 **Not seen.** The trader screen by the one who wrote the code (the log only). The Game Pass
 copy: where `%USER%` is there, and whether the file is written, is not tried. A controller:
 the panel is mouse only (F11 opens it, a click ticks).
