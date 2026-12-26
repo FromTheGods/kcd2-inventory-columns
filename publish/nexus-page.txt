@@ -128,7 +128,7 @@ For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mod
 Optional file: InventoryColumns-0.14.0-for-EngineTweaks.zip (python -I build.py --engine-tweaks --dist), shown as
 "Inventory Columns for Engine Tweaks", version 0.14.0. Posted again with every new version of the main file.
 File description:
-Only if you also run Engine Tweaks. Needs Inventory Columns 0.14.0 (from here or the Steam Workshop) and Engine Tweaks. Unzip and put the inventory_columns_et folder in <game>\Mods. Do not rename it. Built on Engine Tweaks' item list files, with permission.
+Only if you also run Engine Tweaks. Needs Inventory Columns 0.14.0 (from here or the Steam Workshop) and Engine Tweaks. Unzip and put the inventory_columns_et folder in <game>\Mods. Do not rename it. Built on Engine Tweaks' list files, with permission.
 "Allow mod manager download": off.
 
 

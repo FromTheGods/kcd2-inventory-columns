@@ -178,7 +178,10 @@ still break is what our code *uses* of the game's (`g_Data`, `g_CurrentOutfit`, 
    step, "Update existing file" on the main file, give it the zip, set the version, tick
    "Update mod version to match", paste the changelog, "Save file". Then the description: "View
    source", replace everything with the DESCRIPTION field of `publish/nexus-page.txt`, switch
-   back, Save.
+   back, Save. Seen on 0.14.0 (2026-12-26): the changelog box takes one line per entry and
+   makes the list itself, so leave the dashes off; a file's own description holds 255
+   characters and cuts the rest without a word; the same "Update" is pressed on the Engine
+   Tweaks file, with its zip, its version and its description naming the new version.
 5. Steam Workshop third (done this way for 0.11.0). Copy `build\mod\inventory_columns` to
    `dist\workshop\inventory_columns` by hand; no script fills it. Start
    `SteamWorkshopUploader.exe` from its own folder in the KCD2 Modding Tools
