@@ -65,6 +65,10 @@ test('charisma already 30, no answer from the script, a refused piece, another g
   const silent = dirty(5, { lua: { answers: false } });
   silent.run(1);
   assert.match(silent.status, /^Best charisma: \d+ changed$/);
+  const half = dirty(5, { lua: { answers: 'before' } });
+  half.run(1);
+  assert.ok(half.finished()[0].changed > 0);
+  assert.match(half.status, /^Best charisma: \d+ changed$/, 'the number from before is another outfit\'s');
   const probe = createGame(large);
   probe.run(1);
   const refused = dirty(5, { rules: { refuse: [probe.clicks.find((c) => c.did === 'on').id] } });
