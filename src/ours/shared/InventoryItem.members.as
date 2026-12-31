@@ -1,5 +1,5 @@
    // Members added to the game's InventoryItem class: the seven numbers of a row (X0 to X6), its
-   // slot and archetype, and the lookups into the generated tables that build.py puts in at the
+   // slot and archetype, its charisma once washed (XWash), and the lookups into the generated tables that build.py puts in at the
    // XS_DATA line. Spliced into the class by build.py (see tools/scripts/splice.py).
    var X0;
    var X1;
@@ -8,6 +8,7 @@
    var X4;
    var X5;
    var X6;
+   var XWash;
    var XKind;
    var XSlot;
    var XStr;
@@ -230,6 +231,7 @@
       this.X4 = none;
       this.X5 = none;
       this.X6 = none;
+      this.XWash = none;
       this.XKind = "";
       this.XSlot = 0;
       this.XStr = 0;
@@ -322,7 +324,9 @@
       {
          clean = 0;
       }
-      this.X0 = InventoryItem.XsScaled(p[2],InventoryItem.XS_Q_CHARISMA[q] * clean * (1 - 0.08 * worn));
+      var fine = InventoryItem.XS_Q_CHARISMA[q] * (1 - 0.08 * worn);
+      this.X0 = InventoryItem.XsScaled(p[2],fine * clean);
+      this.XWash = InventoryItem.XsScaled(p[2],fine);
       this.X1 = InventoryItem.XsHalf(p[3]);
       this.X2 = InventoryItem.XsHalf(p[4]);
       this.X3 = InventoryItem.XsNum(p[5],100);

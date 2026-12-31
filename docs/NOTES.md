@@ -240,6 +240,12 @@ point on the panel, so a small stealth loss went unseen).
 - After the last piece, the job waits 300 ms, asks again and compares (`XsVerify`,
   `XsRealScore`). Worse than before: it puts back exactly what was worn at the start
   (`job.startIds`) and says "kept yours, none better".
+- Dirt can take several points off charisma with nothing on screen to say so (a player asked why
+  30 had become 25, 2026-12-31). So when a best charisma run ends well and a wash would give a
+  point or more, the status line says "Outfit 2: charisma 25, 30 if washed" in place of the count,
+  and "Set all 3" ends with that line too (`XsWashNote`). `XWash` on a row is its charisma with
+  dirt and blood taken off; wear stays. The estimate is the game's own number plus what the mod's
+  sum gains, stopped at 30. The log has the count, both numbers, and `washed N` on dirty pieces.
 - A piece the game refuses twice is left out and the plan is made again (`XsRefused`). A first
   try often fails and the second works; only two failures count as "refused".
 - When putting a piece on makes the game take off another piece the plan also wanted, the mod

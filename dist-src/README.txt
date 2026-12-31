@@ -79,6 +79,8 @@ WHAT IT DOES
      It changes the outfit you have on. It skips gear under 10% condition and gear
      you lack the strength or agility for. For protection and balanced it also picks
      your best weapon; the game then asks which weapon slot to use - press E.
+     If dirt is holding your charisma down, best charisma says so when it is done, for
+     example "Outfit 2: charisma 25, 30 if washed". That is an estimate.
   3. All three outfits at once. In the bar under the list there are three small
      shields (outfit 1, 2, 3), each with a goal icon beside it. Click one to change
      that outfit's goal. Then click "Set all 3" (or press F10). It fills each outfit
