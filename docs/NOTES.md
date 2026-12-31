@@ -828,6 +828,23 @@ note) and Nexus (main file, the Engine Tweaks file, page text), both 0.14.0.
 copy: where `%USER%` is there, and whether the file is written, is not tried. A controller:
 the panel is mouse only (F11 opens it, a click ticks).
 
+## Only stolen things (build 0.15.0, 2026-12-31)
+
+Asked for by a player who scrolled the whole list looking for the hand mark. The red hand button
+(`xsStolen`, between the category button and A-Z) shows only stolen things.
+
+- A row's `Stolen` is the frame of the hand drawn on it: 0 none, 1 and 2 the two hands in
+  `Apse/item.dds` (red and white). Both count as stolen.
+- `ItemView.XsHides(item)` is asked in two places of the game's `InventoryData`, in both builds:
+  `m_FilterFunc` (the rows) and `m_UpdateHeadingFunc` (else a category with nothing stolen would
+  keep its heading). Changing it takes `UpdateHeading()` and then a filter refresh, in that order.
+- Turning it on goes to the "All" tab, so nothing stolen is missed; the horse tab stays. A tab
+  picked after that narrows it.
+- Auto equip turns it off first: it focuses rows, and a row the list leaves out loses the focus.
+- Hiding the mod's buttons turns it off, since the way back would be hidden too. It is not kept
+  between openings on purpose: a short list with no reason on screen looks like lost items.
+- The player's own inventory only, not traders or chests.
+
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
 Engine Tweaks (Nexus mod 3975, by tkhquang, 0.1.0) makes the big lists faster. It does it by

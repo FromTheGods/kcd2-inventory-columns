@@ -6,9 +6,9 @@ vanilla: et/as/ApseInventoryList/scripts/__Packages/InventoryData.as
 vanilla-sha256: 014c815a04b5b9e9ccf9b9fa77474babfc30036f3b1ef0584278483a0a036cfd
 vanilla-bytes: 24686
 vanilla-lines: 767
-result-sha256: 7355aac1f815509620c00657f7fbb4d6950cd31e19ce4c316ba0215de8c60dce
-result-bytes: 26116
-result-lines: 801
+result-sha256: 8cbac7f04dcfb5f6d0f77b759f70919cd24e87adb11038375c9e10feceeab43e
+result-bytes: 26274
+result-lines: 809
 result-bom: no
 result-eol: crlf
 ---
@@ -34,24 +34,34 @@ result-eol: crlf
 +            _loc4_.push(Array.NUMERIC);
 +         }
 +      }
-@ -494,1 +514,5
+@ -311,0 +331,4
++      if(ItemView.XsHides(child))
++      {
++         return false;
++      }
+@ -440,0 +464,4
++      if(ItemView.XsHides(child))
++      {
++         return undefined;
++      }
+@ -494,1 +522,5
 -      if(sortParam < InvEnum.SORT_NAME_ASC || sortParam > InvEnum.SORT_COST_ASC)
 +      if(sortParam > InvEnum.SORT_COST_ASC && !ItemView.XsSortShown(sortParam))
 +      {
 +         sortParam = InvEnum.SORT_NAME_ASC;
 +      }
 +      if(sortParam < InvEnum.SORT_NAME_ASC || sortParam > InventoryData.XS_SORT_LAST)
-@ -525,0 +549,4
+@ -525,0 +557,4
 +         this.m_CurrentSort = !InventoryData.XsEnabled() ? InvEnum.SORT_PRICE_ASC : InventoryData.XS_SORT_LAST;
 +      }
 +      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC && this.m_CurrentSort < InventoryData.XS_SORT_FIRST)
 +      {
-@ -527,0 +555,1
+@ -527,0 +563,1
 +      this.m_CurrentSort = ItemView.XsSkip(this.m_CurrentSort,-1);
-@ -541,1 +570,1
+@ -541,1 +578,1
 -      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC)
 +      else if(this.m_CurrentSort > InventoryData.XS_SORT_LAST)
-@ -545,0 +574,5
+@ -545,0 +582,5
 +      else if(this.m_CurrentSort > InvEnum.SORT_PRICE_ASC && this.m_CurrentSort < InventoryData.XS_SORT_FIRST)
 +      {
 +         this.m_CurrentSort = !InventoryData.XsEnabled() ? InvEnum.SORT_NAME_ASC : InventoryData.XS_SORT_FIRST;
