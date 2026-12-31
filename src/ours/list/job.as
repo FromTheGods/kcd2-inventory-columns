@@ -434,6 +434,8 @@ function XsEquipGoal(goal, noWeapons)
    }
    g_XsJob = {goal:goal,steps:0,tried:{},asked:{},ons:{},done:0,failed:0,phase:0,noWeapons:noWeapons == true,banned:{},startIds:{},createdAt:getTimer(),outfit:g_CurrentOutfit};
    XsLog("start goal " + goal + " outfit " + g_CurrentOutfit);
+   // auto equip focuses rows, so the rows have to be in the list
+   XsStolenShow(false);
    if(g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_ARMOUR)
    {
       g_Data.SetFilter(InvEnum.FILTER_ALL,_root.UpdateTabButtons);

@@ -22,6 +22,15 @@
    // The player's choice of columns: bit i is set when column i (0 charisma ... 6 blunt) shows.
    static var XS_MASK = 127;
    static var XS_T_NAME = 215;
+   // Only stolen things show while this is true: the hand button in the inventory (XsStolenShow
+   // in chrome.as). The other screens never set it.
+   static var XS_STOLEN = false;
+   // Whether the list leaves this one out. The game's Stolen is the frame of the hand on the row:
+   // 0 no hand, 1 and 2 the red and the white one.
+   static function XsHides(item)
+   {
+      return ItemView.XS_STOLEN && !item.IsHeading && !(item.Stolen > 0);
+   }
    function XsNarrow()
    {
       return _root.g_Mode >= InvEnum.MODE_STORE;

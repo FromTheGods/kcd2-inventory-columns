@@ -150,5 +150,6 @@ export function rows(fx, inventoryId) {
     X0: it.x[0], X1: it.x[1], X2: it.x[2], X3: it.x[3], X4: it.x[4], X5: it.x[5], X6: it.x[6],
     Quality: it.q, Health: it.health, XStr: it.str, XAgi: it.agi, XWClass: it.wclass, MainStat: it.stat,
     OutfitPresence: it.worn, IsHeading: false, IsHorseEquip: false, InventoryId: inventoryId,
+    Stolen: 0,
   }));
 }

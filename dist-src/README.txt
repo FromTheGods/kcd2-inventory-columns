@@ -1,6 +1,12 @@
-INVENTORY COLUMNS  (version 0.14.0)
+INVENTORY COLUMNS  (version 0.15.0)
 A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
+
+NEW IN 0.15.0
+  - A new button with a red hand, at the top left of the list, shows only the stolen
+    things you carry. Click it again to see everything.
+  - Best charisma now tells you when dirt is holding your charisma down, and about how
+    much you would have after a wash.
 
 NEW IN 0.14.0
   - No more typing to choose your columns. Click the new three-bar button at the top
@@ -86,7 +92,10 @@ WHAT IT DOES
      that outfit's goal. Then click "Set all 3" (or press F10). It fills each outfit
      and goes back to the one you were wearing. This does not touch weapons.
      Your goal picks reset when you close the game (1 protection, 2 charisma, 3 stealth).
-  4. Chests and looting: one new column. Click its icon to step to the next number.
+  4. Only stolen things. Click the red hand at the top left of the list. It shows
+     everything stolen that you carry; pick a tab to narrow it. Click the hand again to
+     see everything. On the horse tab it does the same for what your horse carries.
+  5. Chests and looting: one new column. Click its icon to step to the next number.
 
   The keys only work while the inventory is open. F11 opens the settings panel.
 

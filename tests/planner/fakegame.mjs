@@ -14,7 +14,7 @@ import { rows, tables } from './fixture.mjs';
 // Made-up numbers: the mod only ever compares these with each other.
 export const InvEnum = Object.freeze({
   MODE_PLAYER: 0, MODE_LOOT: 1, MODE_STORE: 2, MODE_SHOP_PLAYER: 3, MODE_SHOP_TRADER: 4,
-  FILTER_ALL: 0, FILTER_WEAPONS: 1, FILTER_ARMOUR: 2, FILTER_FOOD: 3,
+  FILTER_ALL: 0, FILTER_WEAPONS: 1, FILTER_ARMOUR: 2, FILTER_FOOD: 3, FILTER_HORSE: 8,
 });
 const PLAYER_INVENTORY = 'player-inventory';
 
@@ -195,6 +195,7 @@ export class Game {
     this.asked = [];      // every other event the mod raised, in order
     this.screens = [];    // ['open' | 'closed', screen name]: what the list told the script about itself
     this.unknown = [];    // calls out of the screen that the fake has no answer for
+    this.redraws = [];    // what the mod asked the list to work out again
     this.focused = undefined;
     this.failedOnce = new Set();
     const game = this;
@@ -213,6 +214,8 @@ export class Game {
         if (typeof done === 'function') done();
       },
       SetSort: () => {},
+      UpdateHeading: () => { game.redraws.push('headings'); },
+      FilterRuleChanged: () => { game.redraws.push('rows'); },
     };
     this.g = load({
       g_Data: data,
@@ -258,9 +261,11 @@ export class Game {
   /** The rows the list holds under the tab that is open. */
   visible() {
     const filter = this.g ? this.g.g_Data.CurrentFilter : InvEnum.FILTER_ALL;
-    if (filter === InvEnum.FILTER_ALL) return this.items;
-    if (filter === InvEnum.FILTER_ARMOUR) return this.items.filter((it) => it.XKind === 'A');
-    if (filter === InvEnum.FILTER_WEAPONS) return this.items.filter((it) => it.XKind === 'W');
+    // the game's class leaves out what the mod's XsHides says (see tests/planner/stolen.test.mjs)
+    const items = this.g ? this.items.filter((it) => !this.g.ItemView.XsHides(it)) : this.items;
+    if (filter === InvEnum.FILTER_ALL) return items;
+    if (filter === InvEnum.FILTER_ARMOUR) return items.filter((it) => it.XKind === 'A');
+    if (filter === InvEnum.FILTER_WEAPONS) return items.filter((it) => it.XKind === 'W');
     return [];
   }
 

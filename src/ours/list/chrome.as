@@ -325,6 +325,7 @@ function XsInitActions()
       _loc3_ = _loc3_ + 1;
    }
    XsInitColumnsButton();
+   XsInitStolenButton();
 }
 function XsShowActions()
 {
@@ -342,6 +343,12 @@ function XsShowActions()
    g_Content.bottomContainer.xsAll._visible = _loc3_;
    g_Content.bottomContainer.xsStatus._visible = _loc2_;
    g_Content.sortContainer.xsCols._visible = _loc3_;
+   g_Content.sortContainer.xsStolen._visible = _loc3_;
+   if(!_loc3_)
+   {
+      // without its button there would be no way to bring the rest back
+      XsStolenShow(false);
+   }
    if(!_loc2_)
    {
       XsPanelShow(false);
@@ -582,6 +589,104 @@ function XsInitHeaders()
       _loc3_ = _loc3_ + 1;
    }
    XsPlaceHeaders();
+}
+// ---- the stolen filter ------------------------------------------------------------------------
+// The hand button between the category button and the A-Z one: only stolen things, or everything.
+// It works with the tabs. The list leaves the rest out by itself (ItemView.XsHides, asked by the
+// game's InventoryData where it filters rows and where it decides which headings have any).
+function XsInitStolenButton()
+{
+   var mc = g_Content.sortContainer.createEmptyMovieClip("xsStolen",611);
+   mc._x = 173;
+   mc._y = 40;
+   XsHitBox(mc,-36,-36,36,36,true);
+   mc.createEmptyMovieClip("lit",1);
+   // the red hand of the game's own rows: 48 by 46 at the top right of a 512 by 128 picture
+   var icon = mc.createEmptyMovieClip("icon",2);
+   icon._xscale = 120;
+   icon._yscale = 120;
+   icon._x = -29;
+   icon._y = -28;
+   var clip = icon.createEmptyMovieClip("clip",1);
+   var img = clip.createEmptyMovieClip("img",1);
+   img._x = -464;
+   var loader = new MovieClipLoader();
+   loader.loadClip("img://Libs/UI/Textures/Apse/item.dds",img);
+   var mask = icon.createEmptyMovieClip("mask",2);
+   mask.beginFill(0,100);
+   mask.moveTo(0,0);
+   mask.lineTo(48,0);
+   mask.lineTo(48,46);
+   mask.lineTo(0,46);
+   mask.lineTo(0,0);
+   mask.endFill();
+   clip.setMask(mask);
+   mc.onPress = function()
+   {
+      _root.XsStolenPress();
+   };
+   XsTip(mc,"ui_xs_tip_stolen");
+}
+function XsStolenPress()
+{
+   if(!g_ActiveState || g_Mode != InvEnum.MODE_PLAYER)
+   {
+      return undefined;
+   }
+   if(g_XsJob != undefined || g_XsAll != undefined)
+   {
+      XsSay("Busy. Try again after auto equip.");
+      return undefined;
+   }
+   XsStolenShow(!ItemView.XS_STOLEN);
+   XsSay(!ItemView.XS_STOLEN ? "Showing everything" : XsStolenText());
+   Audio.Play(Audio.APSE_SORT);
+}
+function XsStolenText()
+{
+   var horse = g_Data.CurrentFilter == InvEnum.FILTER_HORSE;
+   var n = 0;
+   var count = function(it)
+   {
+      if(!it.IsHeading && it.Stolen > 0 && _root.g_Data.IsOwnerPlayer(it.InventoryId) != horse)
+      {
+         n = n + 1;
+      }
+   };
+   g_Data.Childrens.Call(count);
+   return n > 0 ? "Showing stolen only" : (horse ? "Your horse carries nothing stolen" : "You carry nothing stolen");
+}
+function XsStolenShow(on)
+{
+   if(ItemView.XS_STOLEN == on)
+   {
+      return undefined;
+   }
+   ItemView.XS_STOLEN = on;
+   var lit = g_Content.sortContainer.xsStolen.lit;
+   lit.clear();
+   if(on)
+   {
+      lit.lineStyle(4,15259808,100);
+      lit.beginFill(15259808,30);
+      lit.moveTo(-36,-36);
+      lit.lineTo(36,-36);
+      lit.lineTo(36,36);
+      lit.lineTo(-36,36);
+      lit.lineTo(-36,-36);
+      lit.endFill();
+   }
+   // headings first: the list is drawn once, by the filter
+   g_Data.UpdateHeading();
+   if(on && g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_HORSE)
+   {
+      // from any tab to everything stolen, so none is missed; a tab picked after that narrows it
+      g_Data.SetFilter(InvEnum.FILTER_ALL,UpdateTabButtons);
+   }
+   else
+   {
+      g_Data.FilterRuleChanged();
+   }
 }
 // ---- the Columns panel ------------------------------------------------------------------------
 // Tick boxes for the seven columns and for the mod's buttons, so the player chooses what shows
