@@ -68,7 +68,8 @@ function XsN(v, missing)
 }
 // A whole outfit, scored for a goal the way the game adds it up (docs/NOTES.md, "How the game
 // adds up an outfit" and "How the game adds up defence"). Higher is better for every goal.
-function XsLook(want, goal)
+// With washed, every piece counts with the charisma it has once the dirt and blood are off.
+function XsLook(want, goal, washed)
 {
    var imp = InventoryItem.XsImp();
    var topOrder = {};
@@ -121,7 +122,7 @@ function XsLook(want, goal)
       }
       else
       {
-         charisma += imp[s] * XsN(item.X0,0);
+         charisma += imp[s] * (washed ? XsN(item.XWash,XsN(item.X0,0)) : XsN(item.X0,0));
          seen += imp[s] * (XsN(item.X1,80) + XsN(item.X2,60));
       }
    }

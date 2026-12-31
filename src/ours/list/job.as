@@ -12,7 +12,7 @@ function XsLogItem(item)
    {
       return "-";
    }
-   return item.Name + " [cha " + XsN(item.X0,"?") + " con " + XsN(item.X1,"?") + " vis " + XsN(item.X2,"?") + " noi " + XsN(item.X3,"?") + " def " + XsN(item.X4,"?") + "/" + XsN(item.X5,"?") + "/" + XsN(item.X6,"?") + " x" + InventoryItem.XsGuard(item.XArch) + " arch " + item.XArch + " q" + item.Quality + "]";
+   return item.Name + " [cha " + XsN(item.X0,"?") + " con " + XsN(item.X1,"?") + " vis " + XsN(item.X2,"?") + " noi " + XsN(item.X3,"?") + " def " + XsN(item.X4,"?") + "/" + XsN(item.X5,"?") + "/" + XsN(item.X6,"?") + " x" + InventoryItem.XsGuard(item.XArch) + " arch " + item.XArch + " q" + item.Quality + (XsN(item.XWash,0) > XsN(item.X0,0) ? " washed " + item.XWash : "") + "]";
 }
 function XsLogPlan(job, list, plan)
 {
@@ -171,6 +171,33 @@ function XsEndJob(job, text)
    g_XsJob = undefined;
    XsSay(g_XsActNames[job.goal] + ": " + text);
    XsLog("done goal " + job.goal + ": " + text + " [changed " + job.done + ", refused " + job.failed + ", steps " + job.steps + "]");
+}
+// What washing the clothes would do for charisma, for the status line. Undefined when that is
+// less than a point, or when the game's own number is not known. The game's number holds more
+// than clothes, so only the difference comes from the mod's own sum. An estimate: the pieces'
+// numbers are rounded before they are added up.
+function XsWashNote(job)
+{
+   // with pieces changed, the number from before is another outfit's
+   var r = job.done > 0 ? job.after : job.before;
+   if(job.goal != 1 || r == undefined || r.cha >= 29.995)
+   {
+      return undefined;
+   }
+   var worn = XsWornIds();
+   var clean = r.cha + XsLook(worn,1,true) - XsLook(worn,1);
+   if(clean > 30)
+   {
+      clean = 30;
+   }
+   var now = Math.floor(r.cha + 0.5);
+   var then = Math.floor(clean + 0.5);
+   XsLog("charisma " + r.cha + " now, about " + clean + " with these clothes washed");
+   if(clean - r.cha < 1 || then <= now)
+   {
+      return undefined;
+   }
+   return "Outfit " + (job.outfit + 1) + ": charisma " + now + ", " + then + " if washed";
 }
 function XsMissing(job)
 {
@@ -350,6 +377,7 @@ function XsEquipStep()
    job.steps += 1;
    var next = g_ActiveState && g_Mode == InvEnum.MODE_PLAYER ? XsNextAction(job) : undefined;
    var missing;
+   var note;
    // The limit is on work left over, not on ticks: waiting for the game's totals counts steps too.
    if(next != undefined && job.steps > 60)
    {
@@ -374,6 +402,17 @@ function XsEquipStep()
       else
       {
          XsEndJob(job,job.done + " changed" + (job.failed <= 0 ? "" : ", " + job.failed + " refused") + (!job.limit ? "" : ", stopped at the step limit"));
+         // A run that went well says what washing would do in place of the count, which the log
+         // has: the line has no room for both.
+         note = job.failed <= 0 && !job.limit ? XsWashNote(job) : undefined;
+         if(note != undefined)
+         {
+            XsSay(note);
+            if(g_XsAll != undefined)
+            {
+               g_XsAll.note = note;
+            }
+         }
       }
       return undefined;
    }
@@ -622,7 +661,7 @@ function XsAllStep()
    {
       clearInterval(g_XsAllTimer);
       g_XsAll = undefined;
-      XsSay("All three outfits set");
+      XsSay(_loc1_.note != undefined ? _loc1_.note : "All three outfits set");
       XsLog("all three: done, back on outfit " + g_CurrentOutfit);
       return undefined;
    }
