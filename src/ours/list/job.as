@@ -178,7 +178,8 @@ function XsEndJob(job, text)
 // numbers are rounded before they are added up.
 function XsWashNote(job)
 {
-   var r = job.after != undefined ? job.after : job.before;
+   // with pieces changed, the number from before is another outfit's
+   var r = job.done > 0 ? job.after : job.before;
    if(job.goal != 1 || r == undefined || r.cha >= 29.995)
    {
       return undefined;
