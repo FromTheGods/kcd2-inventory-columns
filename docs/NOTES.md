@@ -890,6 +890,12 @@ and seen in game 1.5.6, with Engine Tweaks:
 - To try script lines in the running game: a config file with a command that runs its line as Lua
   works, but the console splits a line at `;` and takes one with `=` for a setting.
 
+**Released 2027-01-02**, the build from `a6425aa`, with the stolen filter and the wash line:
+Steam Workshop (files, description, change note) and Nexus (main file, the Engine Tweaks file,
+changelog, page text), all 0.15.0. Seen in the game before it went out: the filter in the
+inventory and a chest, and the move in a chest. **Not seen:** the hand button at a trader, the
+wash line, looting a body, a controller, and the game without Engine Tweaks.
+
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
 Engine Tweaks (Nexus mod 3975, by tkhquang, 0.1.0) makes the big lists faster. It does it by
