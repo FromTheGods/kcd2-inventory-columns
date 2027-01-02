@@ -308,7 +308,7 @@ function chestWorld() {
     for (let i = 0; i < 7; i += 1) h['icon' + i] = { _visible: false };
     return h;
   };
-  const lists = [{ sortContainer: { xsHead: head() } }, { sortContainer: { xsHead: head() } }];
+  const lists = [{ sortContainer: { xsHead: head(), xsStolen: {} } }, { sortContainer: { xsHead: head(), xsStolen: {} } }];
   const datas = [fakeData(), fakeData()];
   const g = world('transfer', {
     g_Mode: InvEnum.MODE_LOOT,

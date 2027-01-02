@@ -3,8 +3,9 @@ A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
 
 NEW IN 0.15.0
-  - A new button with a red hand, at the top left of the list, shows only the stolen
-    things you carry. Click it again to see everything.
+  - A new button with a red hand, at the top left of the list, shows only stolen things.
+    Click it again to see everything. It is in your inventory, in chests, when you loot,
+    and at traders (on your side and theirs).
   - Best charisma now tells you when dirt is holding your charisma down, and about how
     much you would have after a wash.
 

@@ -11,9 +11,9 @@
 import { load } from './as2.mjs';
 import { rows, tables } from './fixture.mjs';
 
-// Made-up numbers: the mod only ever compares these with each other.
+// The modes are numbered as in the game (the mod asks for ranges of them); the rest is made up.
 export const InvEnum = Object.freeze({
-  MODE_PLAYER: 0, MODE_LOOT: 1, MODE_STORE: 2, MODE_SHOP_PLAYER: 3, MODE_SHOP_TRADER: 4,
+  MODE_PLAYER: 0, MODE_SHOP_PLAYER: 1, MODE_SHOP_TRADER: 2, MODE_STORE: 3, MODE_LOOT: 4,
   FILTER_ALL: 0, FILTER_WEAPONS: 1, FILTER_ARMOUR: 2, FILTER_FOOD: 3, FILTER_HORSE: 8,
 });
 const PLAYER_INVENTORY = 'player-inventory';
