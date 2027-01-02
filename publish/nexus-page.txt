@@ -25,7 +25,7 @@ Quality of Life, Gameplay, Utilities for Players
 
 
 ===== MOD VERSION =====
-0.14.0
+0.15.0
 
 
 ===== AUTHOR =====
@@ -50,6 +50,9 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
+[*][b]Stolen filter:[/b] a red hand button at the top of the list. Click it to show only stolen things, again to hide them (handy when you sell), and once more to see everything. It is in your inventory, in chests, when you loot, and at traders.
+[*][b]"Transfer all items" moves only what you see:[/b] in a chest or when you loot, pick a tab or use the red hand, then hold the key. The rest stays where it is. It happens when you let go of the key, and clothes in your three outfits stay with you.
+[*][b]Wash hint:[/b] best charisma tells you when dirt is holding your charisma down, and about how much you would have after a wash.
 [*][b]Your choice:[/b] tick which columns you want, or hide the buttons and use only the keys. Press [b]F11[/b] in the inventory. The game remembers it.
 [/list]
 The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
@@ -120,19 +123,25 @@ The mod's code (ActionScript, Lua and the build tools) and this page's text were
 
 
 ===== FILE =====
-Main file: InventoryColumns-0.14.0.zip, shown as "Inventory Columns and Auto Equip", version 0.14.0
+Main file: InventoryColumns-0.15.0.zip, shown as "Inventory Columns and Auto Equip", version 0.15.0
 File description:
 For game version 1.5.6. Unzip and put the inventory_columns folder in <game>\Mods (Steam, Epic, GOG) or Documents\kingdomcome_mods (PC Game Pass). Manual install for now: not yet tested with Vortex.
 "Allow mod manager download": off until the zip has been tried with Vortex.
 
-Optional file: InventoryColumns-0.14.0-for-EngineTweaks.zip (python -I build.py --engine-tweaks --dist), shown as
-"Inventory Columns for Engine Tweaks", version 0.14.0. Posted again with every new version of the main file.
+Optional file: InventoryColumns-0.15.0-for-EngineTweaks.zip (python -I build.py --engine-tweaks --dist), shown as
+"Inventory Columns for Engine Tweaks", version 0.15.0. Posted again with every new version of the main file.
 File description:
-Only if you also run Engine Tweaks. Needs Inventory Columns 0.14.0 (from here or the Steam Workshop) and Engine Tweaks. Unzip and put the inventory_columns_et folder in <game>\Mods. Do not rename it. Built on Engine Tweaks' list files, with permission.
+Only if you also run Engine Tweaks. Needs Inventory Columns 0.15.0 (from here or the Steam Workshop) and Engine Tweaks. Unzip and put the inventory_columns_et folder in <game>\Mods. Do not rename it. Built on Engine Tweaks' list files, with permission.
 "Allow mod manager download": off.
 
 
 ===== CHANGELOG =====
+0.15.0
+- New: a stolen filter. Click the red hand at the top of the list to show only stolen things, again to hide them, and once more to see everything. It is in your inventory, in chests, when you loot, and at traders.
+- New: in chests and when you loot, "Transfer all items" moves only what you can see. Pick a tab or use the red hand, and the rest stays where it is.
+- New: best charisma tells you when dirt is holding your charisma down, and about how much you would have after a wash.
+- If you use the Engine Tweaks file, get its new version too.
+
 0.14.0
 - New: a settings panel in the inventory. Click the three-bar button at the top of the list, or press F11, and tick the columns and buttons you want. No typing.
 - New: the game remembers your choice. It is the same every time you start, in every save.
