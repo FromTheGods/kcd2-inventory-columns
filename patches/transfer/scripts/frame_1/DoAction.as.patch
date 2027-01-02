@@ -6,19 +6,35 @@ vanilla: as/ItemTransfer/scripts/frame_1/DoAction.as
 vanilla-sha256: f500e35f707121032116434ffb0831c59b4fef5dfab17f8594a2db54716173e3
 vanilla-bytes: 29274
 vanilla-lines: 869
-result-sha256: 9cf6ba498f742e3fc7247b8293317012204a69aae92dde103e2170ccf7ebb008
-result-bytes: 29703
-result-lines: 884
+result-sha256: 243c7819a4eb628a51504a2469a09c73f088d16629f430a1f3a633399ef3ea48
+result-bytes: 29930
+result-lines: 897
 result-bom: no
 result-eol: crlf
 ---
 @ -28,0 +28,1
 +   XsOpened();
-@ -410,0 +411,1
+@ -226,0 +227,4
++   if(XsAmountAsked(max))
++   {
++      return undefined;
++   }
+@ -242,0 +247,4
++   if(XsAmountShut())
++   {
++      return undefined;
++   }
+@ -293,0 +302,4
++   if(g_XsMove.max != undefined)
++   {
++      return g_XsMove.max;
++   }
+@ -410,0 +423,1
 +   XsInitHeaders();
-@ -502,0 +504,1
+@ -502,0 +516,2
 +/*XS_OURS:transfer/headers.as*/
-@ -514,0 +517,12
++/*XS_OURS:transfer/all.as*/
+@ -514,0 +530,12
 +   var _loc2_;
 +   if(newSort >= 16)
 +   {

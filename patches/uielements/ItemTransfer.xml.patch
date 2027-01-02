@@ -6,14 +6,23 @@ vanilla: uielements/ItemTransfer.xml
 vanilla-sha256: eb065db52bb41b91267e4a244012d766270d3cec763b6c436d27aaa63b6ff3f1
 vanilla-bytes: 8355
 vanilla-lines: 196
-result-sha256: 79e8e652b353f3f86b343a34e6c59e6dbe2fef1c1608aebc02c1258e9d32146e
-result-bytes: 8543
-result-lines: 200
+result-sha256: e6d46592889c16096670f62f03fbed22635ee770ddb46205b2aa8b614f22ed36
+result-bytes: 8912
+result-lines: 208
 result-bom: no
 result-eol: crlf
 ---
-@ -119,0 +119,4
+@ -119,0 +119,8
++      <function name="XsAskAll" funcname="fc_xsAskAll"/>
++      <function name="XsTransfer" funcname="fc_xsTransfer">
++        <param name="All" desc="" type="int"/>
++      </function>
 +      <function name="XsSetOptions" funcname="fc_xsSetOptions">
 +        <param name="Columns" desc="" type="int"/>
 +        <param name="Buttons" desc="" type="int"/>
 +      </function>
+@ -143,0 +151,4
++      <event name="OnXsEvent" fscommand="onXsEvent" desc="">
++        <param name="Name" desc="" type="string"/>
++        <param name="ClientId" desc="" type="int"/>
++      </event>

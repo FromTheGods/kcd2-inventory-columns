@@ -260,6 +260,7 @@ function XsInitStolenButtons()
 // player remembers looks like lost items.
 function XsOpened()
 {
+   XsMoveEnd();
    XsShowHeaders();
    XsStolenShow(0);
    XsShowStolenButton();
