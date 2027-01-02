@@ -96,6 +96,9 @@ WHAT IT DOES
   4. Only stolen things. Click the red hand at the top left of the list. It shows
      everything stolen that you carry; pick a tab to narrow it. Click the hand again to
      see everything. On the horse tab it does the same for what your horse carries.
+     The same button is in chests, when you loot, and at traders.
+     Careful: the game's "Transfer all items" in a chest still moves everything, also
+     what the filter hides.
   5. Chests and looting: one new column. Click its icon to step to the next number.
 
   The keys only work while the inventory is open. F11 opens the settings panel.

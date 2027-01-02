@@ -851,6 +851,10 @@ Asked for by a player who scrolled the whole list looking for the hand mark. The
   on the player's own inventory only; elsewhere the lit button is the sign.
 - The chest screen starts with it off each time it opens (`XsOpened`, called by `fc_open`).
 - Both screens draw the button with `ItemView.XsDrawHand` and `XsLightHand`.
+- The game's "Transfer all items" ignores the filter: it is the game's own code and moves the
+  whole chest. Said in the README.
+- Seen in game 1.5.6 on 2027-01-01, with Engine Tweaks: the button in a chest, both sides, on and
+  off, with the headings off, and off again when the chest is opened anew. Not seen: a trader.
 
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 
