@@ -10,7 +10,7 @@ Inventory Columns and Auto Equip
 
 ===== FOLDER TO UPLOAD =====
 dist\workshop\inventory_columns   (the folder that holds mod.manifest; same files as the
-0.14.0 zip on Nexus, without the readme)
+0.15.0 zip on Nexus, without the readme)
 
 
 ===== COVER IMAGE (must be under 1 MB) =====
@@ -47,6 +47,9 @@ Adds seven sortable columns to the inventory list, and auto equip that scores a 
 [*]Best charisma and best stealth check the game's own totals before and after. If the new outfit is not better, your old one is put back. At 30 charisma, the most the game allows, nothing is changed.
 [*]Skips gear under 10% condition and gear you lack the strength or agility for.
 [*]One extra column on chest and loot screens.
+[*][b]Stolen filter:[/b] a red hand button at the top of the list. Click it to show only stolen things, again to hide them (handy when you sell), and once more to see everything. It is in your inventory, in chests, when you loot, and at traders.
+[*][b]"Transfer all items" moves only what you see:[/b] in a chest or when you loot, pick a tab or use the red hand, then hold the key. The rest stays where it is. It happens when you let go of the key, and clothes in your three outfits stay with you.
+[*][b]Wash hint:[/b] best charisma tells you when dirt is holding your charisma down, and about how much you would have after a wash.
 [*][b]Your choice:[/b] tick which columns you want, or hide the buttons and use only the keys. Press [b]F11[/b] in the inventory. The game remembers it.
 [/list]
 The keys work only while the inventory is open. There are buttons for them at the top left of the list too.
@@ -108,6 +111,7 @@ Post it in the comments with your game version and a screenshot. For auto equip 
 
 
 ===== CHANGE NOTES =====
+0.15.0 - New: a stolen filter. Click the red hand at the top of the list to show only stolen things, again to hide them, and once more to see everything (inventory, chests, looting, traders). New: in chests and when you loot, "Transfer all items" moves only what you can see; pick a tab or use the red hand, and the rest stays. New: best charisma tells you when dirt is holding your charisma down.
 0.14.0 - New: a settings panel in the inventory. Click the three-bar button at the top of the list, or press F11, and tick the columns and buttons you want. No typing. The game remembers your choice every time you start. The typed commands still work; an inventory_columns.cfg file is no longer needed.
 0.13.0 - New settings, both optional: choose which of the seven columns show (fewer columns leave more room for item names), and hide the mod's buttons to use only the keys. Type xs_columns or xs_buttons in the console, or keep them in a file named inventory_columns.cfg in the game's folder. See Settings in the description.
 0.12.0 - Nothing new to see in the game. This version helps find the cause of crashes: the mod's lines in kcd.log now carry the time, say which of its screens is open (inventory, trader, chest) and when a run starts, and a script error is written with ERROR in it. If your game crashes, please post kcd.log from before you start the game again.
