@@ -18,6 +18,7 @@ function chest(found, mine = []) {
     CurrentFilter: InvEnum.FILTER_ALL,
     get FocusedItem() { return rows.find((r) => !r.IsHeading); },
     GetViewArray: () => rows,
+    Childrens: { Contain: (id) => rows.some((r) => r.Id === id) },
   }));
   const timers = new Map();
   const clock = { now: 0 };
@@ -38,22 +39,22 @@ function chest(found, mine = []) {
 }
 const FOUND = () => [{ IsHeading: true, Id: 'h' }, row('a', { StackIds: ['a2', 'a3'] }), row('b')];
 
-test('the screen answers the script only when something is left out, with the side in view', () => {
+test('the screen tells the script the side in view and whether something is left out', () => {
   const { g, datas, said } = chest(FOUND());
   g.fc_xsAskAll();
-  assert.deepEqual(said(), [], 'everything shows: the key is the game\'s');
+  assert.deepEqual(said(), [['onXsEvent', 'side:1:0', 0]], 'everything shows');
   for (const setting of [1, 2]) {
     g.ItemView.XS_STOLEN = setting;
     g.fc_xsAskAll();
-    assert.deepEqual(said(), [['onXsEvent', 'hides:1', 0]]);
+    assert.deepEqual(said(), [['onXsEvent', 'side:1:1', 0]]);
   }
   g.ItemView.XS_STOLEN = 0;
   datas[1].CurrentFilter = InvEnum.FILTER_WEAPONS;
   g.fc_xsAskAll();
-  assert.deepEqual(said(), [['onXsEvent', 'hides:1', 0]]);
+  assert.deepEqual(said(), [['onXsEvent', 'side:1:1', 0]]);
   g.g_Idx = 0;
   g.fc_xsAskAll();
-  assert.deepEqual(said(), [], 'a tab on the other side leaves nothing out on this one');
+  assert.deepEqual(said(), [['onXsEvent', 'side:0:0', 0]], 'a tab on the other side leaves nothing out on this one');
 });
 
 test('a held key moves every row that shows, piles whole, with the amount answered and no box', () => {
@@ -77,16 +78,28 @@ test('a held key moves every row that shows, piles whole, with the amount answer
   assert.equal(g.XsAmountShut(), false);
 });
 
-test('a single thing is moved without the question: the move ends by itself', () => {
+test('a single thing is moved without the question: the move ends as soon as it is gone', () => {
   const { g, views, tick, timers, said } = chest([row('a')]);
   g.fc_xsTransfer(1);
+  tick();
+  assert.equal(timers.size, 1, 'still there: the game has not got to it');
   views[1].length = 0;
+  said();
+  tick();
+  assert.equal(timers.size, 0);
+  assert.deepEqual(said(), [['onFocusChanged', '', false, false, 1]]);
+  assert.equal(g.XsAmountAsked(14), false, 'an amount box right after it is the player\'s');
+});
+
+test('a thing the game will not move: the move ends by itself after a second', () => {
+  const { g, tick, timers, said } = chest([row('a')]);
+  g.fc_xsTransfer(1);
   said();
   tick(900);
   assert.equal(timers.size, 1);
   tick(200);
   assert.equal(timers.size, 0);
-  assert.deepEqual(said(), [['onFocusChanged', '', false, false, 1]]);
+  assert.deepEqual(said(), [['onFocusChanged', 'a', false, false, 1]]);
 });
 
 test('a tap moves the picked row only, and the amount box is the player\'s', () => {

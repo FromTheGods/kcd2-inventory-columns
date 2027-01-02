@@ -8,11 +8,9 @@
 // Spliced into that screen's main script by build.py (see tools/scripts/splice.py).
 function fc_xsAskAll()
 {
-   // answered with the side in view when something on it is left out; no answer: the key is the game's
-   if(ItemView.XS_STOLEN != 0 || GetData(g_Idx).CurrentFilter != InvEnum.FILTER_ALL)
-   {
-      flash.external.ExternalInterface.call("onXsEvent","hides:" + Number(g_Idx),0);
-   }
+   // the side in view, and whether something on it is left out (1) or everything shows (0)
+   var hides = ItemView.XS_STOLEN != 0 || GetData(g_Idx).CurrentFilter != InvEnum.FILTER_ALL;
+   flash.external.ExternalInterface.call("onXsEvent","side:" + Number(g_Idx) + ":" + (hides ? 1 : 0),0);
 }
 // all: 1 for a held key (every row that shows), 0 for a tap (the picked row, as the game does it).
 function fc_xsTransfer(all)
@@ -36,7 +34,7 @@ function fc_xsTransfer(all)
    {
       return undefined;
    }
-   g_XsMove = {at:getTimer(),max:undefined,said:false,done:false};
+   g_XsMove = {at:getTimer(),idx:g_Idx,first:ids.split("|")[0],max:undefined,said:false,done:false};
    g_XsMoveTimer = setInterval(XsMoveStep,50);
    XsTellPicked(ids);
    flash.external.ExternalInterface.call("onDoubleClicked",ids,g_Idx);
@@ -91,8 +89,10 @@ function XsMoveStep()
       flash.external.ExternalInterface.call("onAmountDialogConfirmClicked");
       return undefined;
    }
-   // a single thing is moved without the question, so nothing more is heard of it
-   if(g_XsMove.done || getTimer() - g_XsMove.at > 1000)
+   // A single thing is moved without the question: that move is over when it has left its side.
+   // No later, or the next amount box, which is the player's, would be taken for ours.
+   var gone = g_XsMove.max == undefined && !GetData(g_XsMove.idx).Childrens.Contain(g_XsMove.first);
+   if(gone || g_XsMove.done || getTimer() - g_XsMove.at > 1000)
    {
       XsMoveEnd();
    }

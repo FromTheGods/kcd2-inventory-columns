@@ -109,13 +109,16 @@ ActionMapManager = { EnableActionMap = function(name, on)
 end }
 CLOCK = 100
 if os then os.clock = function() return CLOCK end end
-HIDES = nil     -- the side the chest screen says leaves something out
+HIDES = nil     -- the side of the chest screen that leaves something out
+SIDE = nil      -- the side in view, when it is another one or nothing is left out
 do
     local call = UIAction.CallFunction
     UIAction.CallFunction = function(element, id, fn, ...)
         call(element, id, fn, ...)
-        if fn == "XsAskAll" and HIDES then
-            InventoryColumns:OnXsTransferEvent("ItemTransfer", 0, "OnXsEvent", { [0] = "hides:" .. HIDES })
+        if fn == "XsAskAll" and not SILENT then
+            local side = SIDE or HIDES or 1
+            InventoryColumns:OnXsTransferEvent("ItemTransfer", 0, "OnXsEvent",
+                { [0] = "side:" .. side .. ":" .. (HIDES == side and 1 or 0) })
         end
     end
 end
@@ -259,7 +262,7 @@ class Script(unittest.TestCase):
 
     HOLD = 'key("transfer_item_all", "press") CLOCK = CLOCK + 0.3 key("action", "release")'
     MOVED = ["XsAskAll()", "map item_transfer_second off", "map modal_dialog_info on",
-             "map modal_dialog_info off", "map item_transfer_second on", "XsTransfer(1)"]
+             "XsAskAll()", "map modal_dialog_info off", "map item_transfer_second on", "XsTransfer(1)"]
 
     def test_a_held_key_with_something_left_out_is_kept_from_the_game(self):
         log, did = self.keys('chest("OnOpened") HIDES = 1 ' + self.HOLD)
@@ -275,13 +278,27 @@ class Script(unittest.TestCase):
         _, did = self.keys('chest("OnOpened") HIDES = 0 key("transfer_item_all", "press") CLOCK = CLOCK + 0.1 '
                            'key("action", "release")')
         self.assertEqual(did, ["XsAskAll()", "map item_transfer_first off", "map modal_dialog_info on",
-                               "map modal_dialog_info off", "map item_transfer_first on", "XsTransfer(0)"])
+                               "XsAskAll()", "map modal_dialog_info off", "map item_transfer_first on", "XsTransfer(0)"])
 
     def test_with_everything_showing_the_key_is_the_games(self):
         _, did = self.keys('chest("OnOpened") ' + self.HOLD)
         self.assertEqual(did, ["XsAskAll()"])
         _, did = self.keys('chest("OnOpened") HIDES = 1 ' + self.HOLD + ' HIDES = nil ' + self.HOLD)
         self.assertEqual(did, self.MOVED + ["XsAskAll()"], "the answer before is not kept")
+
+    def test_a_screen_that_does_not_answer_leaves_the_key_to_the_game(self):
+        _, did = self.keys('chest("OnOpened") SILENT = true HIDES = 1 ' + self.HOLD)
+        self.assertEqual(did, ["XsAskAll()"])
+
+    def test_the_other_side_clicked_while_the_key_is_down_moves_nothing(self):
+        _, did = self.keys('chest("OnOpened") HIDES = 1 key("transfer_item_all", "press") SIDE = 0 CLOCK = 200 '
+                           'key("action", "release")')
+        self.assertEqual(did, self.MOVED[:3] + ["XsAskAll()", "map modal_dialog_info off"])
+
+    def test_a_release_that_was_never_heard_does_not_make_the_next_tap_a_hold(self):
+        _, did = self.keys('chest("OnOpened") HIDES = 1 key("transfer_item_all", "press") CLOCK = 200 '
+                           'key("action", "press") CLOCK = CLOCK + 0.1 key("action", "release")')
+        self.assertEqual(did, self.MOVED[:-1] + ["XsTransfer(0)"])
 
     def test_keys_are_only_watched_while_a_chest_is_open_and_the_game_hears_them_all(self):
         _, did = self.keys('BEFORE = player.OnAction HIDES = 1 ' + self.HOLD + ' chest("OnOpened") chest("OnClosed") '
@@ -390,10 +407,11 @@ class Script(unittest.TestCase):
     def test_no_chest_listener_is_an_error_line_and_everything_else_still_loads(self):
         log, calls = self.run_script(before='BREAK["listen ItemTransfer"] = true', after='list("player:inventory")')
         lines = self.no_clock(log)
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         self.assertRegex(lines[0], r"^ERROR in Init: no listener for the chest screen's OnOpened: .*boom")
         self.assertRegex(lines[1], r"^ERROR in Init: no listener for the chest screen's OnClosed: .*boom")
-        self.assertEqual(lines[2:], ["loaded 9.9.9", "open inventory"])
+        self.assertRegex(lines[2], r"^ERROR in Init: no listener for the chest screen's OnXsEvent: .*boom")
+        self.assertEqual(lines[3:], ["loaded 9.9.9", "open inventory"])
         self.assertIn("listen ApseInventoryList -1 OnXsEvent -> OnXsEvent", calls)
         self.assertEqual(len([c for c in calls if c.startswith("exec bind ")]), 6)
 
