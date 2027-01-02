@@ -311,6 +311,85 @@ function InventoryColumns:OnXsEvent(elementName, instanceId, eventName, args)
     guard("OnXsEvent", onListEvent, elementName, instanceId, args)
 end
 
+-- "Transfer all items" on the chest and loot screen moves what shows, and not what a tab or the
+-- red hand leaves out. The game's own moves a whole side and asks nobody, so it must not hear of
+-- the key being held. What the game does with these (seen in game 1.5.6, 2027-01-01):
+--   * the player's OnAction hears every key action of that screen: "transfer_item_all" says
+--     "press" at once, and the game moves everything a quarter of a second later if it is held;
+--   * an action map that is switched off says "release" for its keys and then nothing at all.
+--     Switched on again with the key still down it says "hold" again, and the game moves all.
+-- So: at the press the screen is asked whether it leaves anything out. If so, its action map goes
+-- off until the key is up. To hear that, the map of the game's small message box is borrowed: it
+-- holds one action, "action", on the same key (the key settings change the two together), and
+-- with no such box open the game does nothing with it. The move is made only then, with the
+-- game's own map back on: made earlier, the game's amount box would switch maps under a held key.
+local TRANSFER_MAPS = { [0] = "item_transfer_first", [1] = "item_transfer_second" }
+local LISTEN_MAP = "modal_dialog_info"
+local HOLD = 0.25      -- seconds; the game's own holdTriggerDelay for this key
+local hides            -- the side that leaves something out, as the screen just answered
+local held             -- while the key is kept from the game: { map =, at = }
+
+local function onChestKey(action, activation)
+    if held then
+        if action == "action" and activation == "release" then
+            local key = held
+            held = nil
+            ActionMapManager.EnableActionMap(LISTEN_MAP, false)
+            ActionMapManager.EnableActionMap(key.map, true)
+            local all = os.clock() - key.at >= HOLD
+            if all then
+                log("chest: moving what shows")
+            end
+            UIAction.CallFunction("ItemTransfer", -1, "XsTransfer", all and 1 or 0)
+        end
+    elseif action == "transfer_item_all" and activation == "press" then
+        hides = nil
+        UIAction.CallFunction("ItemTransfer", -1, "XsAskAll")   -- answers before it returns
+        local map = TRANSFER_MAPS[hides]
+        if map then
+            held = { map = map, at = os.clock() }
+            ActionMapManager.EnableActionMap(map, false)
+            local ok, err = pcall(function() ActionMapManager.EnableActionMap(LISTEN_MAP, true) end)
+            if not ok then
+                held = nil
+                ActionMapManager.EnableActionMap(map, true)
+                error(err, 0)
+            end
+        end
+    end
+end
+
+local chestKeys        -- while a chest is open: { on =, ours =, before = }
+
+local function unhookKeys()
+    if held then
+        held = nil
+        ActionMapManager.EnableActionMap(LISTEN_MAP, false)
+    end
+    -- another mod may have put its own in since; then ours stays under it, and does nothing
+    if chestKeys and chestKeys.on.OnAction == chestKeys.ours then
+        chestKeys.on.OnAction = chestKeys.before
+    end
+    chestKeys = nil
+end
+
+local function hookKeys()
+    unhookKeys()
+    local before = player.OnAction
+    if type(before) ~= "function" then
+        return
+    end
+    local keys = { on = player, before = before }
+    keys.ours = function(self, action, activation, ...)
+        if chestKeys == keys then
+            guard("the chest's keys", onChestKey, action, activation)
+        end
+        return before(self, action, activation, ...)
+    end
+    chestKeys = keys
+    player.OnAction = keys.ours
+end
+
 -- The chest and loot screen says by itself when it opens and closes. The mod changes that screen
 -- (one extra column), so the log should show when it is up.
 function InventoryColumns:OnXsTransferEvent(elementName, instanceId, eventName, args)
@@ -318,8 +397,13 @@ function InventoryColumns:OnXsTransferEvent(elementName, instanceId, eventName, 
         if eventName == "OnOpened" then
             note("chest", instanceId, true)
             sendSettings(elementName, instanceId)
+            hookKeys()
         elseif eventName == "OnClosed" then
             note("chest", instanceId, false)
+            unhookKeys()
+        elseif eventName == "OnXsEvent" then
+            local msg = tostring(args and (args[0] or args[1]) or "")
+            hides = tonumber(string.match(msg, "^hides:(%d)$"))
         end
     end)
 end
@@ -352,7 +436,7 @@ local COMMANDS = {
 
 function InventoryColumns:Init()
     UIAction.RegisterElementListener(self, "ApseInventoryList", -1, "OnXsEvent", "OnXsEvent")
-    for _, eventName in ipairs({ "OnOpened", "OnClosed" }) do
+    for _, eventName in ipairs({ "OnOpened", "OnClosed", "OnXsEvent" }) do
         local ok, err = pcall(function()
             UIAction.RegisterElementListener(self, "ItemTransfer", -1, eventName, "OnXsTransferEvent")
         end)

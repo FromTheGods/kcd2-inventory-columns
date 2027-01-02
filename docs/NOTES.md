@@ -401,7 +401,8 @@ they could only be read as 1,700 `+` lines of a patch. They are now plain files:
 | `list/job.as` | the equip job (`XsEquipStep` and what it calls), the check against the game's totals, the put-back, the log, `fc_xs...`, "Set all 3" |
 | `list/dump.as` | the `xs_dump` console command |
 | `list/chrome.as` | header icons and sort marks, the auto equip buttons, outfit pickers, status line, column lines |
-| `transfer/headers.as` | the chest and loot screen's one column header |
+| `transfer/headers.as` | the chest and loot screen's one column header, and its stolen button |
+| `transfer/all.as` | that screen's "Transfer all items", when it has to leave something out |
 | `character/outfit.as` | `fc_xsOutfitNext` |
 | `shared/ItemView.members.as`, `shared/InventoryItem.members.as` | the members we add to those two game classes (class members, indented as the decompiler writes them) |
 
@@ -854,10 +855,40 @@ hover text names the setting and what a click does.
   not. The status line is on the player's own inventory only; elsewhere the button is the sign.
 - The chest screen starts with it off each time it opens (`XsOpened`, called by `fc_open`).
 - Both screens draw the button with `ItemView.XsDrawHand` and `XsLightHand`.
-- The game's "Transfer all items" ignores the filter: it is the game's own code and moves the
-  whole chest. Said in the README.
+- "Transfer all items" moves only what shows: next section.
 - Seen in game 1.5.6 on 2027-01-01, with Engine Tweaks: the button in a chest, both sides, on and
   off, with the headings off, and off again when the chest is opened anew. Not seen: a trader.
+
+## "Transfer all items" moves what shows (build 0.15.0, 2027-01-01)
+
+Asked for by a player who held E with the stolen filter on and got the whole chest. The game's
+own "Transfer all items" is native code: it moves a whole side and asks the screen nothing. Tried
+and seen in game 1.5.6, with Engine Tweaks:
+
+- **Moving many rows at once.** The game moves what it was last told is picked. `onFocusChanged`
+  with the ids of many rows, joined with `|`, then `onDoubleClicked`, makes it take them for one
+  pile, whatever they are (452 ids in one go). It answers a frame later with its amount box
+  ("164 / 164"). `onAmountDialogConfirmClicked` confirms it, the game reads
+  `fc_getAmountDialogValue` and moves all. `all.as` answers the box without drawing it. A single
+  thing is moved without a box, so a move with no question ends by itself after a second.
+- **The double click uses the last `onFocusChanged`; a tap of E asks `fc_getFocusedItem`.** So
+  after a move the picked row is told again, or a double click would act on the whole lot.
+- **Keeping the held key from the game.** Key actions reach the script through `player.OnAction`
+  (press, hold, release). `ActionMapManager.EnableActionMap(name, false)` silences the screen's key
+  set (`item_transfer_first` for the player's side, `item_transfer_second` for the other) and says
+  "release" for its keys at once. Off and straight on again is not enough: with the key still
+  down the game says "hold" and moves everything. So the set stays off until the key is up, which
+  is heard through the borrowed set `modal_dialog_info`. That is why the move happens on letting go.
+- **Do not move while the key is down.** The game's amount box switches sets too, and a set that
+  goes off says "release": ours would take that for the key and give it back while it is held.
+- The screen is asked at each press (`fc_xsAskAll`) whether a tab or the hand leaves something
+  out. If not, nothing is touched and the game's own "Transfer all items" runs.
+- **Clothes in an outfit stay** when moving from the player's side. The game asks about those;
+  answering "No" there does the same as this.
+- The script's handler goes on when a chest opens and off when it closes, and always passes the
+  key on to the handler that was there.
+- To try script lines in the running game: a config file with a command that runs its line as Lua
+  works, but the console splits a line at `;` and takes one with `=` for a setting.
 
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 

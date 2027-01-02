@@ -7,6 +7,8 @@ NEW IN 0.15.0
     stolen things, again to hide stolen things (handy when you sell), and once more to
     see everything. It is in your inventory, in chests, when you loot,
     and at traders (on your side and theirs).
+  - In chests and when you loot, "Transfer all items" now moves only what you can see:
+    pick a tab, or use the red hand, and the rest stays where it is.
   - Best charisma now tells you when dirt is holding your charisma down, and about how
     much you would have after a wash.
 
@@ -101,8 +103,9 @@ WHAT IT DOES
      Pick a tab to narrow it. On the horse tab it works on what your horse carries.
      The same button is in chests, when you loot, and at traders. At a trader, what you
      have already picked to sell or buy always shows.
-     Careful: the game's "Transfer all items" in a chest still moves everything, also
-     what the filter hides.
+     "Transfer all items" in a chest (hold E) then moves only what shows, also on a tab.
+     It happens when you let go of the key. From your side, what is in one of your three
+     outfits stays with you. With everything showing it works as the game made it.
   5. Chests and looting: one new column. Click its icon to step to the next number.
 
   The keys only work while the inventory is open. F11 opens the settings panel.
