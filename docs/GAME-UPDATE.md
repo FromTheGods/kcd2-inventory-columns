@@ -182,6 +182,8 @@ still break is what our code *uses* of the game's (`g_Data`, `g_CurrentOutfit`, 
    makes the list itself, so leave the dashes off; a file's own description holds 255
    characters and cuts the rest without a word; the same "Update" is pressed on the Engine
    Tweaks file, with its zip, its version and its description naming the new version.
+   Seen on 0.15.0 (2027-01-02): type that description with real keys. Set by a script it shows
+   in the form, but the old text is saved. Read the public Files tab afterwards.
 5. Steam Workshop third (done this way for 0.11.0). Copy `build\mod\inventory_columns` to
    `dist\workshop\inventory_columns` by hand; no script fills it. Start
    `SteamWorkshopUploader.exe` from its own folder in the KCD2 Modding Tools
