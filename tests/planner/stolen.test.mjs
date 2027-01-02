@@ -1,13 +1,13 @@
-// The stolen filter: the hand button at the top left of the inventory shows only stolen things.
+// The stolen filter: the hand button at the top left of a list shows only stolen things.
 // XsStolen... in src/ours/list/chrome.as, XsHides in src/ours/shared/ItemView.members.as, and the
 // two lines in the game's InventoryData that ask it (a patch, so only their being there is tested).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROOT } from './as2.mjs';
+import { ROOT, load } from './as2.mjs';
 import { loadFixture } from './fixture.mjs';
-import { createGame, InvEnum } from './fakegame.mjs';
+import { createGame, InvEnum, Clip } from './fakegame.mjs';
 import { assertEnded } from './expect.mjs';
 
 const large = loadFixture('large');
@@ -75,16 +75,114 @@ test('auto equip turns the filter off first, so it finds its pieces', () => {
   assert.deepEqual(game.wornIds(), plain.wornIds());
 });
 
-test('no presses while auto equip runs, or away from the player\'s own list', () => {
+test('no presses while auto equip runs', () => {
   const game = thief();
   game.equip(0);
   button(game).onPress();
   assert.equal(game.g.ItemView.XS_STOLEN, false);
   assert.match(game.status, /^Busy/);
   game.clock.runUntilIdle();
-  game.g.g_Mode = InvEnum.MODE_SHOP_PLAYER;
-  button(game).onPress();
-  assert.equal(game.g.ItemView.XS_STOLEN, false);
+});
+
+for (const mode of ['MODE_SHOP_PLAYER', 'MODE_SHOP_TRADER']) {
+  test('at a trader it works the same, without a status line: ' + mode, () => {
+    const game = thief();
+    button(game).onPress();
+    game.g.g_Mode = InvEnum[mode];
+    game.g.XsShowActions();
+    assert.equal(game.g.ItemView.XS_STOLEN, false, 'a list that becomes a trader\'s starts with everything');
+    assert.equal(button(game)._visible, true);
+    const said = game.status;
+    button(game).onPress();
+    assert.equal(game.visible().length, 3);
+    assert.equal(game.status, said);
+    game.g.XsShowActions();
+    assert.equal(game.g.ItemView.XS_STOLEN, true, 'the same list again keeps it');
+    game.g.XsApplyOptions(127, 0);
+    assert.equal(button(game)._visible, false);
+    assert.equal(game.g.ItemView.XS_STOLEN, false);
+  });
+}
+
+test('at a trader what is in the basket always shows; elsewhere a marked row is like any other', () => {
+  const game = thief();
+  const { ItemView } = game.g;
+  ItemView.XS_STOLEN = true;
+  game.g.g_Mode = InvEnum.MODE_SHOP_TRADER;
+  assert.equal(ItemView.XsHides({ Stolen: 0, IsSelected: true }), false);
+  assert.equal(ItemView.XsHides({ Stolen: 0, IsSelected: false }), true);
+  game.g.g_Mode = InvEnum.MODE_PLAYER;
+  assert.equal(ItemView.XsHides({ Stolen: 0, IsSelected: true }), true);
+});
+
+// ---- the chest and loot screen ------------------------------------------------------------------
+
+/** The chest screen as its script sets it up, with a list of tabs asked and redraws per side. */
+function chest() {
+  const order = [];
+  const side = (k) => ({
+    CurrentFilter: InvEnum.FILTER_ALL,
+    UpdateHeading() { order.push(k + ' headings'); },
+    FilterRuleChanged() { order.push(k + ' rows'); },
+    SetFilter(to) { this.CurrentFilter = to; order.push(k + ' tab ' + to); },
+    DataChanged() {},
+  });
+  const datas = [side(0), side(1)];
+  const mcs = [new Clip(), new Clip()];
+  mcs.forEach((mc) => mc.createEmptyMovieClip('sortContainer'));
+  const g = load({
+    InvEnum,
+    g_Mode: InvEnum.MODE_STORE,
+    g_Idx: 1,
+    GetMc: (k) => mcs[k],
+    GetData: (k) => datas[k],
+    Audio: { Play: () => {} },
+    flash: { external: { ExternalInterface: { call: () => {} } } },
+    MovieClipLoader: class { loadClip() {} },
+    UpdateTabButtons: () => {},
+  }, 'transfer');
+  g.InventoryData = { XS_SORT_FIRST: 16, XS_SORT_LAST: 29, XsEnabled: () => true };
+  g.XsInitHeaders();
+  g.XsOpened();
+  const hands = mcs.map((mc) => mc.sortContainer.xsStolen);
+  return { g, datas, hands, order };
+}
+
+test('the chest screen: one press filters both sides, the one in view last', () => {
+  const { g, datas, hands, order } = chest();
+  assert.deepEqual(hands.map((h) => h._visible), [true, true]);
+  assert.deepEqual(order, [], 'opening with it off draws nothing again');
+  datas[1].CurrentFilter = InvEnum.FILTER_WEAPONS;
+  hands[1].onPress();
+  assert.equal(g.ItemView.XS_STOLEN, true);
+  assert.deepEqual(order, ['0 headings', '0 rows', '1 headings', '1 tab ' + InvEnum.FILTER_ALL]);
+  order.length = 0;
+  g.g_Idx = 0;
+  hands[0].onPress();
+  assert.equal(g.ItemView.XS_STOLEN, false);
+  assert.deepEqual(order, ['1 headings', '1 rows', '0 headings', '0 rows']);
+});
+
+test('the chest screen opens with the filter off, and hiding the buttons takes it away', () => {
+  const { g, hands } = chest();
+  hands[0].onPress();
+  g.XsOpened();
+  assert.equal(g.ItemView.XS_STOLEN, false);
+  hands[0].onPress();
+  g.fc_xsSetOptions(127, 0);
+  assert.deepEqual(hands.map((h) => h._visible), [false, false]);
+  assert.equal(g.ItemView.XS_STOLEN, false);
+  g.XsOpened();
+  assert.deepEqual(hands.map((h) => h._visible), [false, false], 'the choice holds when it opens again');
+  g.fc_xsSetOptions(127, 1);
+  assert.deepEqual(hands.map((h) => h._visible), [true, true]);
+});
+
+test('the game\'s chest script calls us on opening, in both builds', () => {
+  for (const dir of [['patches'], ['patches', 'et']]) {
+    const patch = readFileSync(path.join(ROOT, ...dir, 'transfer', 'scripts', 'frame_1', 'DoAction.as.patch'), 'utf8');
+    assert.ok(patch.includes('+   XsOpened();'), dir.join('/'));
+  }
 });
 
 test('hiding the buttons turns the filter off with them', () => {

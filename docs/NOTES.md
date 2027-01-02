@@ -843,7 +843,14 @@ Asked for by a player who scrolled the whole list looking for the hand mark. The
 - Auto equip turns it off first: it focuses rows, and a row the list leaves out loses the focus.
 - Hiding the mod's buttons turns it off, since the way back would be hidden too. It is not kept
   between openings on purpose: a short list with no reason on screen looks like lost items.
-- The player's own inventory only, not traders or chests.
+- **Where it is** (2027-01-01, asked for by the same player): the inventory, both lists of a
+  trader, and both sides of the chest and loot screen. Each list of a trader has its own switch,
+  since each is a movie of its own. The chest screen is one movie, so one switch does both sides.
+  The game's other item pickers (repair, washing, minigames) are screens the mod does not touch.
+- At a trader, what is in the basket always shows (`XsHides`), stolen or not. The status line is
+  on the player's own inventory only; elsewhere the lit button is the sign.
+- The chest screen starts with it off each time it opens (`XsOpened`, called by `fc_open`).
+- Both screens draw the button with `ItemView.XsDrawHand` and `XsLightHand`.
 
 ## An add-on that sits on top of Engine Tweaks (2026-12-24)
 

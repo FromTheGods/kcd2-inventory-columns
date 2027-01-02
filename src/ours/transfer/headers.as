@@ -1,4 +1,5 @@
-// The chest and loot screen: the one extra column's header, which steps through the seven numbers.
+// The chest and loot screen: the one extra column's header, which steps through the seven numbers,
+// and the stolen filter's button.
 // Spliced into that screen's main script by build.py (see tools/scripts/splice.py).
 function XsHeadOf(idx)
 {
@@ -113,10 +114,12 @@ function XsPress(idx)
    _loc2_.SetSort(16 + _loc3_ * 2,false,_root.UpdateSortButtons);
 }
 // The player's choice of columns, from the script: this screen's one column steps through the
-// chosen ones only, and is not there at all when none is chosen. buttons is for the inventory
-// screen; this one has none of the mod's.
+// chosen ones only, and is not there at all when none is chosen. buttons: whether the mod's
+// buttons show; here that is the red hand.
 function fc_xsSetOptions(columns, buttons)
 {
+   g_XsButtons = Number(buttons) !== 0;
+   XsShowStolenButton();
    var _loc3_ = Number(columns);
    if(isNaN(_loc3_) || _loc3_ < 0 || _loc3_ > 127)
    {
@@ -157,6 +160,7 @@ function XsInitHeaders()
    g_XsIcons = ["character_charisma","character_conspicuousness","character_visibility","character_noise"];
    g_XsTips = ["ui_charisma","ui_conspicuousness","ui_visibility","ui_noise","ui_armor_stab","ui_armor_slash","ui_armor_blunt"];
    g_XsShown = 0;
+   XsInitStolenButtons();
    if(ItemView.XS_MASK > 0 && !ItemView.XsColumnOn(0))
    {
       g_XsShown = XsNextShown(0);
@@ -214,4 +218,92 @@ function XsInitHeaders()
       _loc3_ = _loc3_ + 1;
    }
    XsLabels();
+}
+// ---- the stolen filter ------------------------------------------------------------------------
+// The red hand between the category button and the A-Z one, as on the inventory screen. One
+// switch for both sides of the screen: turn it on and the chest and the player's own list each
+// show only what is stolen. (ItemView.XsHides leaves the rest out.)
+function XsInitStolenButtons()
+{
+   var k = 0;
+   var mc;
+   while(k < 2)
+   {
+      mc = GetMc(k).sortContainer.createEmptyMovieClip("xsStolen",501);
+      mc._x = 84;
+      mc._y = 20;
+      ItemView.XsDrawHand(mc,18);
+      mc.onPress = function()
+      {
+         _root.XsStolenPress();
+      };
+      mc.onRollOver = function()
+      {
+         flash.external.ExternalInterface.call("onShowTooltip","ui_xs_tip_stolen");
+         var out = function()
+         {
+            flash.external.ExternalInterface.call("onHideTooltip","ui_xs_tip_stolen");
+            delete this.onRollOut;
+            delete this.onReleaseOutside;
+            delete this.onReleaseOutsideAux;
+         };
+         this.onRollOut = out;
+         this.onReleaseOutside = out;
+         this.onReleaseOutsideAux = out;
+      };
+      k = k + 1;
+   }
+}
+// Called each time the screen opens. The filter starts off: a short list with no reason the
+// player remembers looks like lost items.
+function XsOpened()
+{
+   XsShowHeaders();
+   XsStolenShow(false);
+   XsShowStolenButton();
+}
+function XsShowStolenButton()
+{
+   var on = g_XsButtons != false;
+   GetMc(0).sortContainer.xsStolen._visible = on;
+   GetMc(1).sortContainer.xsStolen._visible = on;
+   if(!on)
+   {
+      // without its button there would be no way to bring the rest back
+      XsStolenShow(false);
+   }
+}
+function XsStolenPress()
+{
+   XsStolenShow(!ItemView.XS_STOLEN);
+   Audio.Play(Audio.APSE_SORT);
+}
+function XsStolenShow(on)
+{
+   if(ItemView.XS_STOLEN == on)
+   {
+      return undefined;
+   }
+   ItemView.XS_STOLEN = on;
+   ItemView.XsLightHand(GetMc(0).sortContainer.xsStolen,18,on);
+   ItemView.XsLightHand(GetMc(1).sortContainer.xsStolen,18,on);
+   // the side in view last, so the last focus the game hears of is the one the player sees
+   var side = g_Idx == 1 ? 1 : 0;
+   XsStolenRedraw(1 - side,on);
+   XsStolenRedraw(side,on);
+}
+function XsStolenRedraw(idx, on)
+{
+   var data = GetData(idx);
+   // headings first: the list is drawn once, by the filter
+   data.UpdateHeading();
+   if(on && data.CurrentFilter != InvEnum.FILTER_ALL)
+   {
+      // from any tab to everything stolen, so none is missed; a tab picked after that narrows it
+      data.SetFilter(InvEnum.FILTER_ALL,_root.UpdateTabButtons);
+   }
+   else
+   {
+      data.FilterRuleChanged();
+   }
 }

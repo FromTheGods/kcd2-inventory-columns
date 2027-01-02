@@ -343,12 +343,16 @@ function XsShowActions()
    g_Content.bottomContainer.xsAll._visible = _loc3_;
    g_Content.bottomContainer.xsStatus._visible = _loc2_;
    g_Content.sortContainer.xsCols._visible = _loc3_;
-   g_Content.sortContainer.xsStolen._visible = _loc3_;
-   if(!_loc3_)
+   // the hand is on both lists of a trader too
+   var hand = g_Mode <= InvEnum.MODE_SHOP_TRADER && g_XsButtons != false;
+   g_Content.sortContainer.xsStolen._visible = hand;
+   if(!hand || g_XsStolenMode !== g_Mode)
    {
-      // without its button there would be no way to bring the rest back
+      // without its button there would be no way to bring the rest back; and a list that becomes
+      // another one (a trader's) starts with everything
       XsStolenShow(false);
    }
+   g_XsStolenMode = g_Mode;
    if(!_loc2_)
    {
       XsPanelShow(false);
@@ -599,28 +603,7 @@ function XsInitStolenButton()
    var mc = g_Content.sortContainer.createEmptyMovieClip("xsStolen",611);
    mc._x = 173;
    mc._y = 40;
-   XsHitBox(mc,-36,-36,36,36,true);
-   mc.createEmptyMovieClip("lit",1);
-   // the red hand of the game's own rows: 48 by 46 at the top right of a 512 by 128 picture
-   var icon = mc.createEmptyMovieClip("icon",2);
-   icon._xscale = 120;
-   icon._yscale = 120;
-   icon._x = -29;
-   icon._y = -28;
-   var clip = icon.createEmptyMovieClip("clip",1);
-   var img = clip.createEmptyMovieClip("img",1);
-   img._x = -464;
-   var loader = new MovieClipLoader();
-   loader.loadClip("img://Libs/UI/Textures/Apse/item.dds",img);
-   var mask = icon.createEmptyMovieClip("mask",2);
-   mask.beginFill(0,100);
-   mask.moveTo(0,0);
-   mask.lineTo(48,0);
-   mask.lineTo(48,46);
-   mask.lineTo(0,46);
-   mask.lineTo(0,0);
-   mask.endFill();
-   clip.setMask(mask);
+   ItemView.XsDrawHand(mc,36);
    mc.onPress = function()
    {
       _root.XsStolenPress();
@@ -629,7 +612,7 @@ function XsInitStolenButton()
 }
 function XsStolenPress()
 {
-   if(!g_ActiveState || g_Mode != InvEnum.MODE_PLAYER)
+   if(!g_ActiveState || g_Mode > InvEnum.MODE_SHOP_TRADER)
    {
       return undefined;
    }
@@ -639,7 +622,11 @@ function XsStolenPress()
       return undefined;
    }
    XsStolenShow(!ItemView.XS_STOLEN);
-   XsSay(!ItemView.XS_STOLEN ? "Showing everything" : XsStolenText());
+   if(g_Mode == InvEnum.MODE_PLAYER)
+   {
+      // the status line is on the player's own inventory only; at a trader the lit button says it
+      XsSay(!ItemView.XS_STOLEN ? "Showing everything" : XsStolenText());
+   }
    Audio.Play(Audio.APSE_SORT);
 }
 function XsStolenText()
@@ -663,19 +650,7 @@ function XsStolenShow(on)
       return undefined;
    }
    ItemView.XS_STOLEN = on;
-   var lit = g_Content.sortContainer.xsStolen.lit;
-   lit.clear();
-   if(on)
-   {
-      lit.lineStyle(4,15259808,100);
-      lit.beginFill(15259808,30);
-      lit.moveTo(-36,-36);
-      lit.lineTo(36,-36);
-      lit.lineTo(36,36);
-      lit.lineTo(-36,36);
-      lit.lineTo(-36,-36);
-      lit.endFill();
-   }
+   ItemView.XsLightHand(g_Content.sortContainer.xsStolen,36,on);
    // headings first: the list is drawn once, by the filter
    g_Data.UpdateHeading();
    if(on && g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_HORSE)

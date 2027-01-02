@@ -6,14 +6,14 @@ vanilla: et/as/ItemTransfer/scripts/frame_1/DoAction.as
 vanilla-sha256: 884e27f09588970b6f2ac4ac4c789b812bc668d37883c826f5e5d6bc3611e9d1
 vanilla-bytes: 29516
 vanilla-lines: 883
-result-sha256: 8b0a6e0c33ade17867f7b9077b49a2592ffb24be260b71fa9013c9ff17fe3447
-result-bytes: 29950
+result-sha256: 4ac8c88019d572e2bdf5da660a595f0f8bf32300f9a9703c10960d207eb48e0a
+result-bytes: 29945
 result-lines: 898
 result-bom: no
 result-eol: crlf
 ---
 @ -28,0 +28,1
-+   XsShowHeaders();
++   XsOpened();
 @ -410,0 +411,1
 +   XsInitHeaders();
 @ -502,0 +504,1

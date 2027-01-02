@@ -29,7 +29,61 @@
    // 0 no hand, 1 and 2 the red and the white one.
    static function XsHides(item)
    {
-      return ItemView.XS_STOLEN && !item.IsHeading && !(item.Stolen > 0);
+      if(!ItemView.XS_STOLEN || item.IsHeading || item.Stolen > 0)
+      {
+         return false;
+      }
+      // what is in the basket at a trader always shows: no deal with a part of it out of sight
+      return !(item.IsSelected && _root.g_Mode == InvEnum.MODE_SHOP_TRADER);
+   }
+   // The stolen filter's button, the same on the inventory and the chest screen: a framed box of
+   // half its width each way, a layer that is lit while the filter is on, and the red hand.
+   static function XsDrawHand(mc, half)
+   {
+      mc.lineStyle(2,13152368,70);
+      mc.beginFill(0,25);
+      ItemView.XsBox(mc,- half,half);
+      mc.endFill();
+      mc.createEmptyMovieClip("lit",1);
+      // the red hand of the game's own rows: 48 by 46 at the top right of a 512 by 128 picture
+      var icon = mc.createEmptyMovieClip("icon",2);
+      icon._xscale = half / 36 * 120;
+      icon._yscale = half / 36 * 120;
+      icon._x = half / 36 * -29;
+      icon._y = half / 36 * -28;
+      var clip = icon.createEmptyMovieClip("clip",1);
+      var img = clip.createEmptyMovieClip("img",1);
+      img._x = -464;
+      var loader = new MovieClipLoader();
+      loader.loadClip("img://Libs/UI/Textures/Apse/item.dds",img);
+      var mask = icon.createEmptyMovieClip("mask",2);
+      mask.beginFill(0,100);
+      mask.moveTo(0,0);
+      mask.lineTo(48,0);
+      mask.lineTo(48,46);
+      mask.lineTo(0,46);
+      mask.lineTo(0,0);
+      mask.endFill();
+      clip.setMask(mask);
+   }
+   static function XsLightHand(mc, half, on)
+   {
+      mc.lit.clear();
+      if(on)
+      {
+         mc.lit.lineStyle(4 * half / 36,15259808,100);
+         mc.lit.beginFill(15259808,30);
+         ItemView.XsBox(mc.lit,- half,half);
+         mc.lit.endFill();
+      }
+   }
+   static function XsBox(mc, from, to)
+   {
+      mc.moveTo(from,from);
+      mc.lineTo(to,from);
+      mc.lineTo(to,to);
+      mc.lineTo(from,to);
+      mc.lineTo(from,from);
    }
    function XsNarrow()
    {
