@@ -69,16 +69,10 @@
       mc.tooltip = "ui_xs_tip_stolen";
    }
    // Shows on the button which setting it is on: plain, lit, or lit with a bar across the hand.
-   // The hover text says it too, at once if it is up (onRollOut is there only while it is).
+   // The hover text says it too.
    static function XsLightHand(mc, half, mode)
    {
-      var tip = mode == 1 ? "ui_xs_tip_stolen_only" : (mode == 2 ? "ui_xs_tip_stolen_hidden" : "ui_xs_tip_stolen");
-      if(mc.onRollOut != undefined)
-      {
-         flash.external.ExternalInterface.call("onHideTooltip",mc.tooltip);
-         flash.external.ExternalInterface.call("onShowTooltip",tip);
-      }
-      mc.tooltip = tip;
+      mc.tooltip = mode == 1 ? "ui_xs_tip_stolen_only" : (mode == 2 ? "ui_xs_tip_stolen_hidden" : "ui_xs_tip_stolen");
       mc.bar.clear();
       if(mode == 2)
       {
@@ -97,6 +91,16 @@
          mc.lit.beginFill(15259808,30);
          ItemView.XsBox(mc.lit,- half,half);
          mc.lit.endFill();
+      }
+   }
+   // After a press, with the text that was up: the new one takes its place. Only a press may do this,
+   // as only then the mouse is sure to be on the button (a screen closed under it leaves no sign).
+   static function XsSwapTip(mc, was)
+   {
+      if(mc.tooltip != was)
+      {
+         flash.external.ExternalInterface.call("onHideTooltip",was);
+         flash.external.ExternalInterface.call("onShowTooltip",mc.tooltip);
       }
    }
    static function XsBox(mc, from, to)

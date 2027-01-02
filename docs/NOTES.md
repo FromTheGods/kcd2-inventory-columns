@@ -850,8 +850,8 @@ hover text names the setting and what a click does.
   trader, and both sides of the chest and loot screen. Each list of a trader has its own switch,
   since each is a movie of its own. The chest screen is one movie, so one switch does both sides.
   The game's other item pickers (repair, washing, minigames) are screens the mod does not touch.
-- At a trader, what is picked to sell or buy always shows, on both lists (`XsHides`), stolen or not. The status line is
-  on the player's own inventory only; elsewhere the lit button is the sign.
+- At a trader, what is picked to sell or buy always shows, on both lists (`XsHides`), stolen or
+  not. The status line is on the player's own inventory only; elsewhere the button is the sign.
 - The chest screen starts with it off each time it opens (`XsOpened`, called by `fc_open`).
 - Both screens draw the button with `ItemView.XsDrawHand` and `XsLightHand`.
 - The game's "Transfer all items" ignores the filter: it is the game's own code and moves the

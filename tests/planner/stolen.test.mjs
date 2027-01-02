@@ -130,16 +130,13 @@ test('the hover text says the setting, and changes at once while the mouse is on
   game.g.flash.external.ExternalInterface.call = (...args) => { calls.push(args); };
   const hand = button(game);
   assert.equal(hand.tooltip, 'ui_xs_tip_stolen');
-  hand.onPress();
-  assert.equal(hand.tooltip, 'ui_xs_tip_stolen_only');
   const tips = () => calls.splice(0).filter((c) => /Tooltip/.test(c[0]));
-  assert.deepEqual(tips(), [], 'no hover text pops up when the mouse is elsewhere');
   hand.onRollOver();
   hand.onPress();
-  assert.deepEqual(tips(), [['onShowTooltip', 'ui_xs_tip_stolen_only'], ['onHideTooltip', 'ui_xs_tip_stolen_only'],
-    ['onShowTooltip', 'ui_xs_tip_stolen_hidden']]);
+  assert.deepEqual(tips(), [['onShowTooltip', 'ui_xs_tip_stolen'], ['onHideTooltip', 'ui_xs_tip_stolen'],
+    ['onShowTooltip', 'ui_xs_tip_stolen_only']]);
   hand.onRollOut();
-  assert.deepEqual(tips(), [['onHideTooltip', 'ui_xs_tip_stolen_hidden']]);
+  assert.deepEqual(tips(), [['onHideTooltip', 'ui_xs_tip_stolen_only']]);
 });
 
 // ---- the chest and loot screen ------------------------------------------------------------------
@@ -207,6 +204,17 @@ test('the chest screen opens with the filter off, and hiding the buttons takes i
   assert.deepEqual(hands.map((h) => h._visible), [false, false], 'the choice holds when it opens again');
   g.fc_xsSetOptions(127, 1);
   assert.deepEqual(hands.map((h) => h._visible), [true, true]);
+});
+
+test('a chest closed with the mouse on the button opens again without a hover text', () => {
+  const { g, hands } = chest();
+  hands[1].onRollOver();
+  hands[1].onPress();
+  const calls = [];
+  g.flash.external.ExternalInterface.call = (...args) => { calls.push(args[0]); };
+  g.XsOpened();
+  assert.equal(hands[1].tooltip, 'ui_xs_tip_stolen');
+  assert.deepEqual(calls, []);
 });
 
 test('the game\'s chest script calls us on opening, in both builds', () => {

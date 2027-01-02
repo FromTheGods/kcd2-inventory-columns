@@ -235,7 +235,9 @@ function XsInitStolenButtons()
       ItemView.XsDrawHand(mc,18);
       mc.onPress = function()
       {
+         var was = this.tooltip;
          _root.XsStolenPress();
+         ItemView.XsSwapTip(this,was);
       };
       mc.onRollOver = function()
       {

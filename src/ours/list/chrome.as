@@ -607,7 +607,9 @@ function XsInitStolenButton()
    ItemView.XsDrawHand(mc,36);
    mc.onPress = function()
    {
+      var was = this.tooltip;
       _root.XsStolenPress();
+      ItemView.XsSwapTip(this,was);
    };
    XsTip(mc,"ui_xs_tip_stolen");
 }
