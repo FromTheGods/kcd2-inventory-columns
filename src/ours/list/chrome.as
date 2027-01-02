@@ -350,7 +350,7 @@ function XsShowActions()
    {
       // without its button there would be no way to bring the rest back; and a list that becomes
       // another one (a trader's) starts with everything
-      XsStolenShow(false);
+      XsStolenShow(0);
    }
    g_XsStolenMode = g_Mode;
    if(!_loc2_)
@@ -595,7 +595,8 @@ function XsInitHeaders()
    XsPlaceHeaders();
 }
 // ---- the stolen filter ------------------------------------------------------------------------
-// The hand button between the category button and the A-Z one: only stolen things, or everything.
+// The hand button between the category button and the A-Z one. Each press takes the next setting:
+// everything (0), only stolen things (1), no stolen things (2).
 // It works with the tabs. The list leaves the rest out by itself (ItemView.XsHides, asked by the
 // game's InventoryData where it filters rows and where it decides which headings have any).
 function XsInitStolenButton()
@@ -621,11 +622,11 @@ function XsStolenPress()
       XsSay("Busy. Try again after auto equip.");
       return undefined;
    }
-   XsStolenShow(!ItemView.XS_STOLEN);
+   XsStolenShow((ItemView.XS_STOLEN + 1) % 3);
    if(g_Mode == InvEnum.MODE_PLAYER)
    {
       // the status line is on the player's own inventory only; at a trader the lit button says it
-      XsSay(!ItemView.XS_STOLEN ? "Showing everything" : XsStolenText());
+      XsSay(ItemView.XS_STOLEN == 0 ? "Showing everything" : (ItemView.XS_STOLEN == 2 ? "Stolen things are hidden" : XsStolenText()));
    }
    Audio.Play(Audio.APSE_SORT);
 }
@@ -643,17 +644,17 @@ function XsStolenText()
    g_Data.Childrens.Call(count);
    return n > 0 ? "Showing stolen only" : (horse ? "Your horse carries nothing stolen" : "You carry nothing stolen");
 }
-function XsStolenShow(on)
+function XsStolenShow(mode)
 {
-   if(ItemView.XS_STOLEN == on)
+   if(ItemView.XS_STOLEN == mode)
    {
       return undefined;
    }
-   ItemView.XS_STOLEN = on;
-   ItemView.XsLightHand(g_Content.sortContainer.xsStolen,36,on);
+   ItemView.XS_STOLEN = mode;
+   ItemView.XsLightHand(g_Content.sortContainer.xsStolen,36,mode);
    // headings first: the list is drawn once, by the filter
    g_Data.UpdateHeading();
-   if(on && g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_HORSE)
+   if(mode == 1 && g_Data.CurrentFilter != InvEnum.FILTER_ALL && g_Data.CurrentFilter != InvEnum.FILTER_HORSE)
    {
       // from any tab to everything stolen, so none is missed; a tab picked after that narrows it
       g_Data.SetFilter(InvEnum.FILTER_ALL,UpdateTabButtons);

@@ -221,8 +221,8 @@ function XsInitHeaders()
 }
 // ---- the stolen filter ------------------------------------------------------------------------
 // The red hand between the category button and the A-Z one, as on the inventory screen. One
-// switch for both sides of the screen: turn it on and the chest and the player's own list each
-// show only what is stolen. (ItemView.XsHides leaves the rest out.)
+// switch for both sides of the screen, with the same three settings: everything (0), only stolen
+// things (1), no stolen things (2). (ItemView.XsHides leaves the rest out.)
 function XsInitStolenButtons()
 {
    var k = 0;
@@ -239,10 +239,10 @@ function XsInitStolenButtons()
       };
       mc.onRollOver = function()
       {
-         flash.external.ExternalInterface.call("onShowTooltip","ui_xs_tip_stolen");
+         flash.external.ExternalInterface.call("onShowTooltip",this.tooltip);
          var out = function()
          {
-            flash.external.ExternalInterface.call("onHideTooltip","ui_xs_tip_stolen");
+            flash.external.ExternalInterface.call("onHideTooltip",this.tooltip);
             delete this.onRollOut;
             delete this.onReleaseOutside;
             delete this.onReleaseOutsideAux;
@@ -259,7 +259,7 @@ function XsInitStolenButtons()
 function XsOpened()
 {
    XsShowHeaders();
-   XsStolenShow(false);
+   XsStolenShow(0);
    XsShowStolenButton();
 }
 function XsShowStolenButton()
@@ -270,34 +270,34 @@ function XsShowStolenButton()
    if(!on)
    {
       // without its button there would be no way to bring the rest back
-      XsStolenShow(false);
+      XsStolenShow(0);
    }
 }
 function XsStolenPress()
 {
-   XsStolenShow(!ItemView.XS_STOLEN);
+   XsStolenShow((ItemView.XS_STOLEN + 1) % 3);
    Audio.Play(Audio.APSE_SORT);
 }
-function XsStolenShow(on)
+function XsStolenShow(mode)
 {
-   if(ItemView.XS_STOLEN == on)
+   if(ItemView.XS_STOLEN == mode)
    {
       return undefined;
    }
-   ItemView.XS_STOLEN = on;
-   ItemView.XsLightHand(GetMc(0).sortContainer.xsStolen,18,on);
-   ItemView.XsLightHand(GetMc(1).sortContainer.xsStolen,18,on);
+   ItemView.XS_STOLEN = mode;
+   ItemView.XsLightHand(GetMc(0).sortContainer.xsStolen,18,mode);
+   ItemView.XsLightHand(GetMc(1).sortContainer.xsStolen,18,mode);
    // the side in view last, so the last focus the game hears of is the one the player sees
    var side = g_Idx == 1 ? 1 : 0;
-   XsStolenRedraw(1 - side,on);
-   XsStolenRedraw(side,on);
+   XsStolenRedraw(1 - side,mode);
+   XsStolenRedraw(side,mode);
 }
-function XsStolenRedraw(idx, on)
+function XsStolenRedraw(idx, mode)
 {
    var data = GetData(idx);
    // headings first: the list is drawn once, by the filter
    data.UpdateHeading();
-   if(on && data.CurrentFilter != InvEnum.FILTER_ALL)
+   if(mode == 1 && data.CurrentFilter != InvEnum.FILTER_ALL)
    {
       // from any tab to everything stolen, so none is missed; a tab picked after that narrows it
       data.SetFilter(InvEnum.FILTER_ALL,_root.UpdateTabButtons);

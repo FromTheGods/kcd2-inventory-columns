@@ -828,18 +828,21 @@ note) and Nexus (main file, the Engine Tweaks file, page text), both 0.14.0.
 copy: where `%USER%` is there, and whether the file is written, is not tried. A controller:
 the panel is mouse only (F11 opens it, a click ticks).
 
-## Only stolen things (build 0.15.0, 2026-12-31)
+## Only stolen things, or none (build 0.15.0, 2026-12-31)
 
 Asked for by a player who scrolled the whole list looking for the hand mark. The red hand button
-(`xsStolen`, between the category button and A-Z) shows only stolen things.
+(`xsStolen`, between the category button and A-Z) steps through three settings, kept in
+`ItemView.XS_STOLEN`: 0 everything, 1 only stolen things (lit), 2 no stolen things (lit, with a bar
+across the hand). The third was asked for on 2027-01-01, to not sell stolen things by mistake. The
+hover text names the setting and what a click does.
 
 - A row's `Stolen` is the frame of the hand drawn on it: 0 none, 1 and 2 the two hands in
   `Apse/item.dds` (red and white). Both count as stolen.
 - `ItemView.XsHides(item)` is asked in two places of the game's `InventoryData`, in both builds:
   `m_FilterFunc` (the rows) and `m_UpdateHeadingFunc` (else a category with nothing stolen would
   keep its heading). Changing it takes `UpdateHeading()` and then a filter refresh, in that order.
-- Turning it on goes to the "All" tab, so nothing stolen is missed; the horse tab stays. A tab
-  picked after that narrows it.
+- "Only stolen" goes to the "All" tab, so nothing stolen is missed; the horse tab stays. A tab
+  picked after that narrows it. The other two settings leave the tab alone.
 - Auto equip turns it off first: it focuses rows, and a row the list leaves out loses the focus.
 - Hiding the mod's buttons turns it off, since the way back would be hidden too. It is not kept
   between openings on purpose: a short list with no reason on screen looks like lost items.
@@ -847,7 +850,7 @@ Asked for by a player who scrolled the whole list looking for the hand mark. The
   trader, and both sides of the chest and loot screen. Each list of a trader has its own switch,
   since each is a movie of its own. The chest screen is one movie, so one switch does both sides.
   The game's other item pickers (repair, washing, minigames) are screens the mod does not touch.
-- At a trader, what is in the basket always shows (`XsHides`), stolen or not. The status line is
+- At a trader, what is picked to sell or buy always shows, on both lists (`XsHides`), stolen or not. The status line is
   on the player's own inventory only; elsewhere the lit button is the sign.
 - The chest screen starts with it off each time it opens (`XsOpened`, called by `fc_open`).
 - Both screens draw the button with `ItemView.XsDrawHand` and `XsLightHand`.
