@@ -22,19 +22,19 @@
    // The player's choice of columns: bit i is set when column i (0 charisma ... 6 blunt) shows.
    static var XS_MASK = 127;
    static var XS_T_NAME = 215;
-   // Only stolen things show while this is true: the hand button in the inventory (XsStolenShow
-   // in chrome.as). The other screens never set it.
-   static var XS_STOLEN = false;
+   // The hand button's setting: 0 everything shows, 1 only stolen things, 2 no stolen things. Set by
+   // XsStolenShow (chrome.as, and headers.as on the chest screen).
+   static var XS_STOLEN = 0;
    // Whether the list leaves this one out. The game's Stolen is the frame of the hand on the row:
    // 0 no hand, 1 and 2 the red and the white one.
    static function XsHides(item)
    {
-      if(!ItemView.XS_STOLEN || item.IsHeading || item.Stolen > 0)
+      if(!(ItemView.XS_STOLEN > 0) || item.IsHeading || (item.Stolen > 0) == (ItemView.XS_STOLEN == 1))
       {
          return false;
       }
-      // what is in the basket at a trader always shows: no deal with a part of it out of sight
-      return !(item.IsSelected && _root.g_Mode == InvEnum.MODE_SHOP_TRADER);
+      // what is picked to sell or buy always shows: no deal with a part of it out of sight
+      return !(item.IsSelected && (_root.g_Mode == InvEnum.MODE_SHOP_PLAYER || _root.g_Mode == InvEnum.MODE_SHOP_TRADER));
    }
    // The stolen filter's button, the same on the inventory and the chest screen: a framed box of
    // half its width each way, a layer that is lit while the filter is on, and the red hand.
@@ -65,16 +65,42 @@
       mask.lineTo(0,0);
       mask.endFill();
       clip.setMask(mask);
+      mc.createEmptyMovieClip("bar",3);
+      mc.tooltip = "ui_xs_tip_stolen";
    }
-   static function XsLightHand(mc, half, on)
+   // Shows on the button which setting it is on: plain, lit, or lit with a bar across the hand.
+   // The hover text says it too.
+   static function XsLightHand(mc, half, mode)
    {
+      mc.tooltip = mode == 1 ? "ui_xs_tip_stolen_only" : (mode == 2 ? "ui_xs_tip_stolen_hidden" : "ui_xs_tip_stolen");
+      mc.bar.clear();
+      if(mode == 2)
+      {
+         // a dark edge under it, so it stands out on the red
+         mc.bar.lineStyle(14 * half / 36,0,100);
+         mc.bar.moveTo(-0.7 * half,0.7 * half);
+         mc.bar.lineTo(0.7 * half,-0.7 * half);
+         mc.bar.lineStyle(7 * half / 36,15259808,100);
+         mc.bar.moveTo(-0.7 * half,0.7 * half);
+         mc.bar.lineTo(0.7 * half,-0.7 * half);
+      }
       mc.lit.clear();
-      if(on)
+      if(mode > 0)
       {
          mc.lit.lineStyle(4 * half / 36,15259808,100);
          mc.lit.beginFill(15259808,30);
          ItemView.XsBox(mc.lit,- half,half);
          mc.lit.endFill();
+      }
+   }
+   // After a press, with the text that was up: the new one takes its place. Only a press may do this,
+   // as only then the mouse is sure to be on the button (a screen closed under it leaves no sign).
+   static function XsSwapTip(mc, was)
+   {
+      if(mc.tooltip != was)
+      {
+         flash.external.ExternalInterface.call("onHideTooltip",was);
+         flash.external.ExternalInterface.call("onShowTooltip",mc.tooltip);
       }
    }
    static function XsBox(mc, from, to)

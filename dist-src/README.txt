@@ -3,8 +3,9 @@ A mod for Kingdom Come: Deliverance II, built for game version 1.5.6.
 By FromTheGods. Code written with Claude (Anthropic's AI assistant).
 
 NEW IN 0.15.0
-  - A new button with a red hand, at the top left of the list, shows only stolen things.
-    Click it again to see everything. It is in your inventory, in chests, when you loot,
+  - A new button with a red hand, at the top left of the list. Click once to see only
+    stolen things, again to hide stolen things (handy when you sell), and once more to
+    see everything. It is in your inventory, in chests, when you loot,
     and at traders (on your side and theirs).
   - Best charisma now tells you when dirt is holding your charisma down, and about how
     much you would have after a wash.
@@ -93,10 +94,13 @@ WHAT IT DOES
      that outfit's goal. Then click "Set all 3" (or press F10). It fills each outfit
      and goes back to the one you were wearing. This does not touch weapons.
      Your goal picks reset when you close the game (1 protection, 2 charisma, 3 stealth).
-  4. Only stolen things. Click the red hand at the top left of the list. It shows
-     everything stolen that you carry; pick a tab to narrow it. Click the hand again to
-     see everything. On the horse tab it does the same for what your horse carries.
-     The same button is in chests, when you loot, and at traders.
+  4. Stolen things. Click the red hand at the top left of the list to step through:
+       - only stolen things (the hand is lit)
+       - no stolen things (a bar across the hand), so you do not sell them by mistake
+       - everything again
+     Pick a tab to narrow it. On the horse tab it works on what your horse carries.
+     The same button is in chests, when you loot, and at traders. At a trader, what you
+     have already picked to sell or buy always shows.
      Careful: the game's "Transfer all items" in a chest still moves everything, also
      what the filter hides.
   5. Chests and looting: one new column. Click its icon to step to the next number.
